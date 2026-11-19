@@ -5,7 +5,6 @@ import { getPermissionMap } from "../permissions.mjs";
 import {
   assertCommercialDateOrder,
   assertCompensationPlan,
-  assertProspectFields,
   resolveFechaProspecto,
   assertCurrency,
   assertSource,
@@ -81,8 +80,8 @@ const parseVentaFields = async (body, current = null) => {
         : current.no,
     asegurado: required("asegurado", "Asegurado", 190),
     tipo: required("tipo", "Tipo", 80),
-    // Opcionales mientras es prospecto; se exigen al cotizar (ver
-    // assertProspectFields). Se guardan como "" porque las columnas son NOT NULL.
+    // Opcionales en cualquier status. Se guardan como "" porque las columnas
+    // son NOT NULL.
     producto: optional("producto", "Producto", 190),
     compania: optional("compania", "Compañía", 190),
     status,
@@ -189,11 +188,6 @@ ventasRouter.post(
       body: req.body,
       timestamp,
       prospectRules: true,
-    });
-    assertProspectFields({
-      automation: commercial.automation,
-      producto: fields.producto,
-      compania: fields.compania,
     });
     assertCommercialDateOrder({
       prospecto: fechaProspecto,
@@ -348,11 +342,6 @@ ventasRouter.put(
       body: req.body,
       current: currentVenta,
       prospectRules: true,
-    });
-    assertProspectFields({
-      automation: commercial.automation,
-      producto: fields.producto,
-      compania: fields.compania,
     });
     assertCommercialDateOrder({
       prospecto: fechaProspecto,

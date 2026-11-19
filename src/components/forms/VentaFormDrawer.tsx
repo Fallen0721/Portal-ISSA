@@ -182,17 +182,7 @@ export const VentaFormDrawer = ({
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (isSubmitting) return;
-    // Producto y compañía se exigen desde la etapa de cotización (el servidor
-    // valida lo mismo); en etapa de contacto pueden quedar vacíos.
-    const status = statuses.find((item) => item.nombre === formData.status);
-    const requiresData =
-      status?.marcaCotizacion && ["pendiente", "ganada"].includes(status.resultado);
-    if (requiresData && (!formData.producto || !formData.compania)) {
-      setFormError(
-        `Para el status "${formData.status}" debes indicar producto y compañía. En etapa de contacto (primer contacto, cita, presentación) pueden quedar vacíos.`,
-      );
-      return;
-    }
+    // Producto y compañía son opcionales en cualquier status.
     setFormError("");
     setIsSubmitting(true);
     try {
@@ -372,7 +362,7 @@ export const VentaFormDrawer = ({
         <p className="-mt-2 text-xs text-slate-500">
           {companiaElegida
             ? `Compañía y producto vienen de la cotización elegida (${companiaElegida}).`
-            : "Producto y compañía son opcionales mientras es prospecto; se piden al pasar a cotización."}
+            : "Producto y compañía son opcionales."}
         </p>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
