@@ -24,6 +24,10 @@ const createPdfCaptureNode = (element: HTMLElement) => {
   const clone = element.cloneNode(true) as HTMLElement;
 
   clone.querySelectorAll("[data-pdf-exclude]").forEach((node) => node.remove());
+  // Contenido que solo existe para el PDF (oculto en pantalla).
+  clone.querySelectorAll<HTMLElement>("[data-pdf-only]").forEach((node) => {
+    node.style.display = "block";
+  });
 
   Object.assign(clone.style, {
     background: "#f8fafc",
