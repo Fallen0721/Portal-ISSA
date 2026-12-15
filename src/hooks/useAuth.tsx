@@ -5,6 +5,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { Loader2 } from "lucide-react";
 import { AppPortal, AppUser, PermissionMap } from "../types/models";
 import { AuthService } from "../services/auth.service";
 
@@ -105,8 +106,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   if (!initialized) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-5 text-sm font-medium text-slate-600 shadow-sm">
-          Inicializando portal...
+        <div role="status" className="flex items-center gap-2.5 text-[14px] text-slate-600">
+          <Loader2 size={16} className="animate-spin text-primary-600" />
+          Cargando portal…
         </div>
       </div>
     );

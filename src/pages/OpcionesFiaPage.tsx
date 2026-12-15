@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Building2, FileStack, ListChecks, Network, Package, Target, UserCheck, Workflow } from "lucide-react";
-import { NavLink, Navigate, useParams } from "react-router-dom";
-import { clsx } from "clsx";
+import { Navigate, useParams } from "react-router-dom";
+import { PageHeader } from "../components/ui/PageHeader";
+import { SubNav } from "../components/ui/SubNav";
 import { CatalogItem } from "../types/models";
 import { MetasFiaSection } from "./MetasFiaPage";
 import { StatusSection } from "../components/options/StatusSection";
@@ -14,17 +14,19 @@ import { TiposCotizacionService } from "../services/tiposCotizacion.service";
 import { VendedoresService } from "../services/vendedores.service";
 
 const sections = [
-  { key: "metas", label: "Metas", icon: Target, description: "Sistema de compensación FIA por ejecutivo" },
-  { key: "status", label: "Status", icon: ListChecks, description: "Estados para Gestión FIA" },
-  { key: "productos", label: "Productos", icon: Package, description: "Planes por sub-línea y compañía" },
-  { key: "tipos-gestion", label: "Tipo Gestión", icon: Workflow, description: "Tipos de gestión disponibles" },
-  { key: "tipos-cotizacion", label: "Tipo Cotización", icon: FileStack, description: "Tipos de cotización por compañía" },
-  { key: "companias", label: "Compañías", icon: Building2, description: "Compañías aseguradoras" },
-  { key: "canal", label: "Canal", icon: Network, description: "Canales de venta" },
-  { key: "vendedores", label: "Vendedores", icon: UserCheck, description: "Catálogo de vendedores" },
+  { key: "metas", label: "Metas" },
+  { key: "status", label: "Status" },
+  { key: "productos", label: "Productos" },
+  { key: "tipos-gestion", label: "Tipo Gestión" },
+  { key: "tipos-cotizacion", label: "Tipo Cotización" },
+  { key: "companias", label: "Compañías" },
+  { key: "canal", label: "Canal" },
+  { key: "vendedores", label: "Vendedores" },
 ] as const;
 
 type SectionKey = (typeof sections)[number]["key"];
+
+const navItems = sections.map((item) => ({ to: `/fia/opciones/${item.key}`, label: item.label }));
 
 const FIA_AREA_OPTIONS = [
   { value: "fia_salud", label: "FIA Salud" },
@@ -109,7 +111,6 @@ export const OpcionesFiaPage = () => {
             description="Configura los planes por sub-línea FIA. Puedes amarrar un Plan a una compañía específica."
             entityLabel="Producto"
             service={productosFia}
-            badgeClassName="bg-blue-100 text-blue-800"
             areaOptions={FIA_AREA_OPTIONS}
             areaLabels={FIA_AREA_LABELS}
             areaGroups={FIA_AREA_GROUPS}
@@ -123,7 +124,6 @@ export const OpcionesFiaPage = () => {
             description="Configura los tipos de gestión disponibles en el formulario."
             entityLabel="Tipo Gestión"
             service={tiposGestionFia}
-            badgeClassName="bg-teal-100 text-teal-800"
           />
         );
       case "tipos-cotizacion":
@@ -133,7 +133,6 @@ export const OpcionesFiaPage = () => {
             description="Tipos disponibles al registrar las cotizaciones por compañía dentro de una gestión FIA."
             entityLabel="Tipo Cotización"
             service={tiposCotizacionFia}
-            badgeClassName="bg-indigo-100 text-indigo-800"
           />
         );
       case "companias":
@@ -143,7 +142,6 @@ export const OpcionesFiaPage = () => {
             description="Compañías aseguradoras del Portal FIA. Asígnale un área FIA."
             entityLabel="Compañía"
             service={companiasFia}
-            badgeClassName="bg-violet-100 text-violet-800"
             areaOptions={FIA_AREA_OPTIONS}
             areaLabels={FIA_AREA_LABELS}
             areaGroups={FIA_AREA_GROUPS}
@@ -156,7 +154,6 @@ export const OpcionesFiaPage = () => {
             description="Configura los canales de venta disponibles en el formulario de gestión."
             entityLabel="Canal"
             service={canalFia}
-            badgeClassName="bg-emerald-100 text-emerald-800"
           />
         );
       case "vendedores":
@@ -166,58 +163,16 @@ export const OpcionesFiaPage = () => {
             description="Catálogo de vendedores para el dropdown Vendedor de las gestiones."
             entityLabel="Vendedor"
             service={vendedoresFia}
-            badgeClassName="bg-sky-100 text-sky-800"
           />
         );
     }
   };
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[280px_minmax(0,1fr)]">
-      <aside className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm h-fit">
-        <div className="px-3 pb-4">
-          <h2 className="text-2xl font-bold text-slate-800">Opciones</h2>
-          <p className="mt-1 text-sm text-slate-500">Configuración interna del Portal FIA.</p>
-        </div>
-
-        <nav className="space-y-1">
-          {sections.map((item) => (
-            <NavLink
-              key={item.key}
-              to={`/fia/opciones/${item.key}`}
-              className={({ isActive }) =>
-                clsx(
-                  "block rounded-xl border px-4 py-3 transition-colors",
-                  isActive
-                    ? "border-primary/20 bg-primary/5"
-                    : "border-transparent hover:border-slate-200 hover:bg-slate-50",
-                )
-              }
-            >
-              {({ isActive }) => (
-                <div className="flex items-start gap-3">
-                  <div
-                    className={clsx(
-                      "mt-0.5 rounded-lg p-2",
-                      isActive ? "bg-primary/10 text-primary" : "bg-slate-100 text-slate-500",
-                    )}
-                  >
-                    <item.icon size={16} />
-                  </div>
-                  <div>
-                    <p className={clsx("font-medium", isActive ? "text-primary" : "text-slate-800")}>
-                      {item.label}
-                    </p>
-                    <p className="text-sm text-slate-500">{item.description}</p>
-                  </div>
-                </div>
-              )}
-            </NavLink>
-          ))}
-        </nav>
-      </aside>
-
-      <section className="min-w-0">{renderSection()}</section>
+    <div className="space-y-5">
+      <PageHeader title="Opciones" />
+      <SubNav items={navItems} ariaLabel="Secciones de Opciones" />
+      {renderSection()}
     </div>
   );
 };

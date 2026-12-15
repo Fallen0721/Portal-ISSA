@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { clsx } from "clsx";
+import { cn } from "../ui/cn";
 import { buttonStyles } from "../ui/styles";
 
 interface DrawerProps {
@@ -90,7 +90,7 @@ export const Drawer = ({
     <>
       <div
         aria-hidden
-        className={clsx(
+        className={cn(
           "fixed inset-0 z-40 bg-slate-900/40 transition-opacity duration-200",
           isOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
@@ -104,10 +104,10 @@ export const Drawer = ({
         aria-label={title}
         aria-hidden={!isOpen}
         tabIndex={-1}
-        className={clsx(
+        className={cn(
           "fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-slate-200 bg-white text-slate-900 transition-[transform,opacity,visibility] duration-200 ease-[cubic-bezier(0.2,0.7,0.2,1)] focus:outline-none",
           WIDTHS[width],
-          isOpen ? "visible translate-x-0 opacity-100 shadow-2xl" : "invisible translate-x-6 opacity-0",
+          isOpen ? "visible translate-x-0 animate-drawer-in opacity-100 shadow-2xl" : "invisible translate-x-6 opacity-0",
         )}
       >
         <div className="flex items-start gap-3 border-b border-slate-200 px-5 py-3.5">
@@ -123,7 +123,7 @@ export const Drawer = ({
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className={clsx(buttonStyles.icon, "-mr-1.5 h-8 w-8")}
+            className={cn(buttonStyles.icon, "-mr-1.5 h-8 w-8")}
           >
             <X size={16} />
           </button>
@@ -147,7 +147,7 @@ export const Drawer = ({
 export const DrawerFooter = ({ children }: { children: React.ReactNode }) => (
   <>
     <div className="flex-1" aria-hidden />
-    <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+    <div className="sticky bottom-0 z-10 -mx-5 !-mb-5 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
       {children}
     </div>
   </>
