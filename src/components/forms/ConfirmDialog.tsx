@@ -1,64 +1,93 @@
-import { AlertTriangle } from 'lucide-react';
+import { useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
+import { buttonStyles } from "../ui/styles";
 
 interface ConfirmDialogProps {
-    isOpen: boolean;
-    onClose: () => void;
-    onConfirm: () => void;
-    title: string;
-    message: string;
-    confirmText?: string;
-    cancelText?: string;
-    isDestructive?: boolean;
+  isOpen: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  title: string;
+  message: string;
+  confirmText?: string;
+  cancelText?: string;
+  isDestructive?: boolean;
 }
 
 export const ConfirmDialog = ({
-    isOpen,
-    onClose,
-    onConfirm,
-    title,
-    message,
-    confirmText = 'Confirmar',
-    cancelText = 'Cancelar',
-    isDestructive = false
+  isOpen,
+  onClose,
+  onConfirm,
+  title,
+  message,
+  confirmText = "Confirmar",
+  cancelText = "Cancelar",
+  isDestructive = false,
 }: ConfirmDialogProps) => {
-    if (!isOpen) return null;
+  const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const titleId = useId();
 
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-slate-900/50" onClick={onClose} />
+  useEffect(() => {
+    if (!isOpen) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const buttons = () => panelRef.current?.querySelectorAll<HTMLElement>("button") ?? [];
+    buttons()[0]?.focus();
 
-            <div className="relative bg-white rounded-xl shadow-xl max-w-sm w-full p-6 animate-in fade-in zoom-in duration-200">
-                <div className="flex items-center gap-3 mb-4">
-                    <div className={`p-3 rounded-full ${isDestructive ? 'bg-red-100 text-red-600' : 'bg-blue-100 text-primary'}`}>
-                        <AlertTriangle size={24} />
-                    </div>
-                    <h3 className="text-lg font-bold text-slate-800">{title}</h3>
-                </div>
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const [first, last] = Array.from(buttons());
+      if (!first || !last) return;
+      event.preventDefault();
+      (document.activeElement === first ? last : first).focus();
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      previouslyFocused?.focus?.();
+    };
+  }, [isOpen]);
 
-                <p className="text-slate-600 mb-6 leading-relaxed">
-                    {message}
-                </p>
+  if (!isOpen) return null;
 
-                <div className="flex gap-3 justify-end">
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 font-medium"
-                    >
-                        {cancelText}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => { onConfirm(); onClose(); }}
-                        className={`px-4 py-2 rounded-lg font-medium text-white shadow-lg shadow-opacity-20 ${isDestructive
-                                ? 'bg-red-600 hover:bg-red-700 shadow-red-500/30'
-                                : 'bg-primary hover:bg-primary-dark shadow-primary/30'
-                            }`}
-                    >
-                        {confirmText}
-                    </button>
-                </div>
-            </div>
+  // Al body: dentro de un panel con transform, `fixed` se ubicaría respecto a él.
+  return createPortal(
+    <div data-confirm-dialog className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+      <div aria-hidden className="absolute inset-0 animate-fade-in bg-slate-900/50" onClick={onClose} />
+      <div
+        ref={panelRef}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="relative w-full max-w-md animate-modal-in overflow-hidden rounded bg-white shadow-2xl"
+      >
+        <div className="px-5 py-4">
+          <h3 id={titleId} className="text-[16px] font-semibold leading-[22px] text-slate-900">
+            {title}
+          </h3>
+          <p className="mt-2 text-[14px] leading-5 text-slate-600">{message}</p>
         </div>
-    );
+        <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+          <button type="button" onClick={onClose} className={buttonStyles.secondary}>
+            {cancelText}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onConfirm();
+              onClose();
+            }}
+            className={isDestructive ? buttonStyles.danger : buttonStyles.primary}
+          >
+            {confirmText}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
 };

@@ -4,6 +4,12 @@ import { clsx } from 'clsx';
 
 type ToastType = 'success' | 'error' | 'info';
 
+const TOAST_TONE = {
+    success: { icon: CheckCircle, className: 'text-emerald-700' },
+    error: { icon: AlertCircle, className: 'text-red-600' },
+    info: { icon: Info, className: 'text-primary-600' },
+} as const;
+
 interface Toast {
     id: string;
     message: string;
@@ -32,7 +38,7 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
         setToasts(prev => [...prev, { id, message, type }]);
         setTimeout(() => {
             setToasts(prev => prev.filter(t => t.id !== id));
-        }, 3000);
+        }, type === 'error' ? 6000 : 3500);
     }, []);
 
     const removeToast = (id: string) => {
@@ -42,24 +48,31 @@ export const ToastProvider = ({ children }: { children: React.ReactNode }) => {
     return (
         <ToastContext.Provider value={{ toast }}>
             {children}
-            <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
-                {toasts.map(t => (
-                    <div
-                        key={t.id}
-                        className={clsx(
-                            "flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg text-white min-w-[300px] animate-in slide-in-from-right duration-300",
-                            t.type === 'success' ? 'bg-green-600' :
-                                t.type === 'error' ? 'bg-red-600' : 'bg-primary'
-                        )}
-                    >
-                        {t.type === 'success' ? <CheckCircle size={20} /> :
-                            t.type === 'error' ? < AlertCircle size={20} /> : <Info size={20} />}
-                        <p className="flex-1 text-sm font-medium">{t.message}</p>
-                        <button onClick={() => removeToast(t.id)} className="text-white/80 hover:text-white">
-                            <X size={18} />
-                        </button>
-                    </div>
-                ))}
+            <div
+                role="status"
+                aria-live="polite"
+                className="pointer-events-none fixed right-4 top-14 z-[70] flex w-[min(92vw,360px)] flex-col gap-2"
+            >
+                {toasts.map(t => {
+                    const { icon: Icon, className } = TOAST_TONE[t.type];
+                    return (
+                        <div
+                            key={t.id}
+                            className="pointer-events-auto flex animate-toast-in items-start gap-2.5 rounded border border-slate-200 bg-white px-3 py-2.5 shadow-lg"
+                        >
+                            <Icon size={16} className={clsx("mt-0.5 shrink-0", className)} />
+                            <p className="min-w-0 flex-1 text-[13px] leading-5 text-slate-800 [overflow-wrap:anywhere]">{t.message}</p>
+                            <button
+                                type="button"
+                                onClick={() => removeToast(t.id)}
+                                aria-label="Cerrar aviso"
+                                className="rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                            >
+                                <X size={14} />
+                            </button>
+                        </div>
+                    );
+                })}
             </div>
         </ToastContext.Provider>
     );

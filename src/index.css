@@ -3,61 +3,115 @@
 @tailwind utilities;
 
 @layer base {
-  /* Portal ISSA (por defecto) — azul #005aa7 / naranja #de5b14 */
+  /* Portal ISSA (por defecto): azul #005AA7 / naranja #DE5B14 */
   :root {
+    color-scheme: light;
+
+    --color-primary-50: 238 246 252;
+    --color-primary-100: 216 233 247;
+    --color-primary-200: 176 211 238;
+    --color-primary-300: 122 181 224;
+    --color-primary-400: 61 144 204;
+    --color-primary-500: 26 116 188;
     --color-primary: 0 90 167;
-    --color-primary-light: 51 123 185;
-    --color-primary-dark: 0 63 117;
+    --color-primary-700: 0 70 130;
+    --color-primary-800: 0 54 100;
+    --color-primary-900: 0 40 75;
+
     --color-accent: 222 91 20;
-    --color-accent-light: 229 124 67;
-    --color-accent-dark: 155 64 14;
+    --color-accent-soft: 254 243 236;
+    --color-accent-bright: 245 140 82;
+    --color-accent-text: 174 66 10;
   }
 
-  /* Portal FIA — First Insurance Alliance: azul #0033A1 / verde #93D500 */
+  /* Portal FIA, First Insurance Alliance: azul #0033A1 / verde #93D500 */
   :root[data-portal="fia"] {
+    --color-primary-50: 238 242 252;
+    --color-primary-100: 217 226 248;
+    --color-primary-200: 178 196 240;
+    --color-primary-300: 126 154 226;
+    --color-primary-400: 74 108 206;
+    --color-primary-500: 31 72 181;
     --color-primary: 0 51 161;
-    --color-primary-light: 51 92 191;
-    --color-primary-dark: 0 38 120;
+    --color-primary-700: 0 40 128;
+    --color-primary-800: 0 30 98;
+    --color-primary-900: 0 22 72;
+
     --color-accent: 147 213 0;
-    --color-accent-light: 170 226 60;
-    --color-accent-dark: 110 160 0;
+    --color-accent-soft: 246 253 230;
+    --color-accent-bright: 170 226 60;
+    --color-accent-text: 79 117 0;
   }
 
   body {
-    @apply bg-slate-50 text-slate-900 antialiased;
-  }
-}
-
-@layer components {
-  .btn {
-    @apply px-4 py-2 rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2;
-  }
-  .btn-primary {
-    @apply bg-primary text-white hover:bg-primary-dark focus:ring-primary;
-  }
-  .btn-secondary {
-    @apply bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 focus:ring-slate-200;
-  }
-  .btn-accent {
-    @apply bg-accent text-white hover:bg-accent-dark focus:ring-accent;
-  }
-  
-  .card {
-    @apply bg-white rounded-xl border border-slate-200 shadow-sm p-6;
+    @apply bg-slate-50 font-sans text-slate-900 antialiased;
+    text-rendering: optimizeLegibility;
   }
 
-  /* Custom scrollbar for sidebar/content */
+  b,
+  strong {
+    font-weight: 600;
+  }
+
+  /* Cifras alineadas en columnas: montos, cantidades y fechas. */
+  table,
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    @apply bg-primary-100 text-primary-900;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"],
+  progress {
+    accent-color: rgb(var(--color-primary));
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--color-primary-500));
+    outline-offset: 2px;
+  }
+
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 10px;
+    height: 10px;
   }
-  ::-webkit-scrollbar-track {
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-slate-300 rounded-full;
+    background-color: theme("colors.slate.300");
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-clip: content-box;
   }
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-slate-400;
+    background-color: theme("colors.slate.400");
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

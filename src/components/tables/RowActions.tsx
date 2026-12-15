@@ -1,48 +1,42 @@
-import { Edit2, Trash2, Eye } from 'lucide-react';
-import { clsx } from 'clsx';
+import type { MouseEvent, ReactNode } from "react";
+import { Pencil, Trash2, Eye, type LucideIcon } from "lucide-react";
+import { buttonStyles } from "../ui/styles";
 
-interface ActionButtonProps {
-    onClick: (e: React.MouseEvent) => void;
-    icon: typeof Edit2;
-    variant?: 'primary' | 'danger' | 'neutral';
-    title?: string;
+interface RowActionButtonProps {
+  onClick: () => void;
+  icon: LucideIcon;
+  title: string;
+  danger?: boolean;
 }
 
-const ActionButton = ({ onClick, icon: Icon, variant = 'neutral', title }: ActionButtonProps) => {
-    const styles = {
-        primary: 'text-primary hover:bg-blue-50',
-        danger: 'text-red-500 hover:bg-red-50',
-        neutral: 'text-slate-400 hover:text-slate-600 hover:bg-slate-100',
-    };
-
-    return (
-        <button
-            onClick={(e) => {
-                e.stopPropagation();
-                onClick(e);
-            }}
-            className={clsx("p-2 rounded-lg transition-colors", styles[variant])}
-            title={title}
-        >
-            <Icon size={16} />
-        </button>
-    );
-};
+/** Botón de ícono para una fila: no dispara el clic de la fila. */
+export const RowActionButton = ({ onClick, icon: Icon, title, danger = false }: RowActionButtonProps) => (
+  <button
+    type="button"
+    onClick={(event: MouseEvent) => {
+      event.stopPropagation();
+      onClick();
+    }}
+    className={danger ? buttonStyles.iconDanger : buttonStyles.icon}
+    title={title}
+    aria-label={title}
+  >
+    <Icon size={15} strokeWidth={1.75} />
+  </button>
+);
 
 interface RowActionsProps {
-    onEdit?: () => void;
-    onDelete?: () => void;
-    onView?: () => void;
-    customActions?: React.ReactNode;
+  onEdit?: () => void;
+  onDelete?: () => void;
+  onView?: () => void;
+  customActions?: ReactNode;
 }
 
-export const RowActions = ({ onEdit, onDelete, onView, customActions }: RowActionsProps) => {
-    return (
-        <div className="flex items-center gap-1 justify-end">
-            {customActions}
-            {onView && <ActionButton icon={Eye} onClick={onView} title="Ver detalles" />}
-            {onEdit && <ActionButton icon={Edit2} onClick={onEdit} variant="primary" title="Editar" />}
-            {onDelete && <ActionButton icon={Trash2} onClick={onDelete} variant="danger" title="Eliminar" />}
-        </div>
-    );
-};
+export const RowActions = ({ onEdit, onDelete, onView, customActions }: RowActionsProps) => (
+  <div className="flex items-center justify-end gap-0.5">
+    {customActions}
+    {onView && <RowActionButton icon={Eye} onClick={onView} title="Ver detalles" />}
+    {onEdit && <RowActionButton icon={Pencil} onClick={onEdit} title="Editar" />}
+    {onDelete && <RowActionButton icon={Trash2} onClick={onDelete} title="Eliminar" danger />}
+  </div>
+);
