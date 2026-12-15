@@ -396,7 +396,7 @@ export const GestionModule = ({
         onDetail={setDetailTarget}
         productArea={productArea}
         prospectMode={prospectMode}
-        onAddCotizacion={prospectMode ? openAddCotizacion : undefined}
+        onAddCotizacion={openAddCotizacion}
       />
 
       <GestionFormDrawer

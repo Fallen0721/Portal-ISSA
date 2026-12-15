@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Building2, ListChecks, Network, Package, Target, UserCheck, Workflow } from "lucide-react";
+import { Building2, FileStack, ListChecks, Network, Package, Target, UserCheck, Workflow } from "lucide-react";
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { clsx } from "clsx";
 import { CatalogItem } from "../types/models";
@@ -10,6 +10,7 @@ import { ProductosService } from "../services/productos.service";
 import { CompaniasService } from "../services/companias.service";
 import { CanalesService } from "../services/canales.service";
 import { TiposGestionService } from "../services/tiposGestion.service";
+import { TiposCotizacionService } from "../services/tiposCotizacion.service";
 import { VendedoresService } from "../services/vendedores.service";
 
 const sections = [
@@ -17,6 +18,7 @@ const sections = [
   { key: "status", label: "Status", icon: ListChecks, description: "Estados para Gestión FIA" },
   { key: "productos", label: "Productos", icon: Package, description: "Planes por sub-línea y compañía" },
   { key: "tipos-gestion", label: "Tipo Gestión", icon: Workflow, description: "Tipos de gestión disponibles" },
+  { key: "tipos-cotizacion", label: "Tipo Cotización", icon: FileStack, description: "Tipos de cotización por compañía" },
   { key: "companias", label: "Compañías", icon: Building2, description: "Compañías aseguradoras" },
   { key: "canal", label: "Canal", icon: Network, description: "Canales de venta" },
   { key: "vendedores", label: "Vendedores", icon: UserCheck, description: "Catálogo de vendedores" },
@@ -48,6 +50,12 @@ const tiposGestionFia = {
   create: (nombre: string) => TiposGestionService.create(nombre, "fia"),
   update: TiposGestionService.update,
   remove: TiposGestionService.remove,
+};
+const tiposCotizacionFia = {
+  getAll: () => TiposCotizacionService.getAll("fia"),
+  create: (nombre: string) => TiposCotizacionService.create(nombre, "fia"),
+  update: TiposCotizacionService.update,
+  remove: TiposCotizacionService.remove,
 };
 const vendedoresFia = {
   getAll: () => VendedoresService.getAll("fia"),
@@ -116,6 +124,16 @@ export const OpcionesFiaPage = () => {
             entityLabel="Tipo Gestión"
             service={tiposGestionFia}
             badgeClassName="bg-teal-100 text-teal-800"
+          />
+        );
+      case "tipos-cotizacion":
+        return (
+          <CatalogSection
+            title="Tipo Cotización"
+            description="Tipos disponibles al registrar las cotizaciones por compañía dentro de una gestión FIA."
+            entityLabel="Tipo Cotización"
+            service={tiposCotizacionFia}
+            badgeClassName="bg-indigo-100 text-indigo-800"
           />
         );
       case "companias":

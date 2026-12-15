@@ -1,12 +1,15 @@
 import { CotizacionGestion, CotizacionGestionInput } from "../types/models";
 import { apiRequest } from "./api.service";
 
-/** Rutas de gestión de ISSA que admiten varias cotizaciones por compañía. */
+/** Rutas de gestión (ISSA y FIA) que admiten varias cotizaciones por compañía. */
 export type CotizacionesBase =
   | "/api/ventas"
   | "/api/ventas-vida"
   | "/api/ventas-salud"
-  | "/api/ventas-generales";
+  | "/api/ventas-generales"
+  | "/api/ventas-fia-vida"
+  | "/api/ventas-fia-salud"
+  | "/api/ventas-fia-viaje";
 
 export const createCotizacionesGestionService = (base: CotizacionesBase) => {
   const url = (registroId: string, suffix = "") => `${base}/${registroId}/cotizaciones${suffix}`;

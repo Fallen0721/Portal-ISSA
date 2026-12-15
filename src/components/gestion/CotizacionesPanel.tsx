@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { clsx } from "clsx";
 import { CheckCircle2, Loader2, Lock, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import {
+  AppPortal,
   CatalogItem,
   CotizacionEstado,
   CotizacionGestion,
@@ -44,8 +45,18 @@ interface Props {
   service: CotizacionesGestionService;
   registroId: string;
   defaults: CotizacionDefaults;
-  /** Área de catálogo de productos/compañías ("comercial", "vida", "salud", "daños"). */
+  /** Área de catálogo de productos/compañías ("comercial", "vida", "salud", "daños", "fia_*"). */
   catalogArea?: string;
+  /** Portal de los catálogos (compañías, productos, tipos de cotización). */
+  portal?: AppPortal;
+  /** Moneda única de la línea (FIA opera solo en dólares). */
+  monedaFija?: CurrencyCode;
+  /** La línea no maneja suma asegurada (FIA Viaje). */
+  sinSumaAsegurada?: boolean;
+  /** Los productos (planes) dependen de la compañía (FIA Salud y Viaje). */
+  productosPorCompania?: boolean;
+  /** Etiqueta del producto ("Producto" o "Plan"). */
+  productoLabel?: string;
   canEdit: boolean;
   resultado: ResultadoComercial;
   /** Abre directamente el formulario de una cotización nueva. */
@@ -73,6 +84,11 @@ export const CotizacionesPanel = ({
   registroId,
   defaults,
   catalogArea,
+  portal = "issa",
+  monedaFija,
+  sinSumaAsegurada = false,
+  productosPorCompania = false,
+  productoLabel = "Producto",
   canEdit,
   resultado,
   autoOpenNew = false,
@@ -111,15 +127,26 @@ export const CotizacionesPanel = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [registroId, service]);
 
+  const area = catalogArea === "comercial" ? undefined : catalogArea;
+  // Planes por compañía: la lista depende de la compañía de la cotización.
+  const companiaDraft = productosPorCompania ? (draft?.compania ?? "") : undefined;
+
   useEffect(() => {
-    ProductosService.getAll(catalogArea === "comercial" ? undefined : catalogArea, undefined, "issa")
+    if (productosPorCompania && !companiaDraft) {
+      setProductos([]);
+      return;
+    }
+    ProductosService.getAll(area, companiaDraft, portal)
       .then(setProductos)
       .catch(() => setProductos([]));
-    CompaniasService.getAll(catalogArea === "comercial" ? undefined : catalogArea, "issa")
+  }, [area, companiaDraft, portal, productosPorCompania]);
+
+  useEffect(() => {
+    CompaniasService.getAll(area, portal)
       .then(setCompanias)
       .catch(() => setCompanias([]));
-    TiposCotizacionService.getAll("issa").then(setTipos).catch(() => setTipos([]));
-  }, [catalogArea]);
+    TiposCotizacionService.getAll(portal).then(setTipos).catch(() => setTipos([]));
+  }, [area, portal]);
 
   // Nueva cotización: toma los datos de la última cotización (o de la gestión)
   // y deja la compañía vacía.
@@ -128,8 +155,9 @@ export const CotizacionesPanel = ({
     return {
       tipoCotizacion: last?.tipoCotizacion ?? "",
       compania: "",
-      producto: last?.producto ?? defaults.producto ?? "",
-      moneda: last?.moneda ?? defaults.moneda,
+      // Con planes por compañía, el plan se elige después de la compañía.
+      producto: productosPorCompania ? "" : (last?.producto ?? defaults.producto ?? ""),
+      moneda: monedaFija ?? last?.moneda ?? defaults.moneda,
       sumaAsegurada: String(last?.sumaAsegurada ?? defaults.sumaAsegurada ?? ""),
       prima: "",
       fechaCotizacion: todayKey(),
@@ -159,7 +187,7 @@ export const CotizacionesPanel = ({
       tipoCotizacion: item.tipoCotizacion ?? "",
       compania: item.compania,
       producto: item.producto ?? "",
-      moneda: item.moneda,
+      moneda: monedaFija ?? item.moneda,
       sumaAsegurada: item.sumaAsegurada != null ? String(item.sumaAsegurada) : "",
       prima: item.prima != null ? String(item.prima) : "",
       fechaCotizacion: toDateKey(item.fechaCotizacion),
@@ -193,7 +221,7 @@ export const CotizacionesPanel = ({
       compania: draft.compania,
       producto: draft.producto || null,
       moneda: draft.moneda,
-      sumaAsegurada: toNumber(draft.sumaAsegurada),
+      sumaAsegurada: sinSumaAsegurada ? null : toNumber(draft.sumaAsegurada),
       prima: toNumber(draft.prima),
       fechaCotizacion: draft.fechaCotizacion || null,
       estado: draft.estado,
@@ -209,7 +237,13 @@ export const CotizacionesPanel = ({
   };
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
-    setDraft((current) => (current ? { ...current, [key]: value } : current));
+    setDraft((current) => {
+      if (!current) return current;
+      const next = { ...current, [key]: value };
+      // Otra compañía, otros planes: el plan elegido deja de aplicar.
+      if (key === "compania" && productosPorCompania && value !== current.compania) next.producto = "";
+      return next;
+    });
 
   // Compañías ya cotizadas (no se repiten), salvo la que se está editando.
   const usedCompanias = useMemo(
@@ -302,9 +336,11 @@ export const CotizacionesPanel = ({
               </select>
             </div>
             <div>
-              <label className={labelClass}>Producto</label>
+              <label className={labelClass}>{productoLabel}</label>
               <select className={inputClass} value={draft.producto} onChange={(e) => set("producto", e.target.value)}>
-                <option value="">Seleccionar...</option>
+                <option value="">
+                  {productosPorCompania && !draft.compania ? "Elige primero la compañía" : "Seleccionar..."}
+                </option>
                 {withValue(productos.map((p) => p.nombre), draft.producto).map((nombre) => (
                   <option key={nombre} value={nombre}>{nombre}</option>
                 ))}
@@ -333,19 +369,25 @@ export const CotizacionesPanel = ({
             </div>
             <div>
               <label className={labelClass}>Moneda</label>
-              <select className={inputClass} value={draft.moneda} onChange={(e) => set("moneda", e.target.value as CurrencyCode)}>
-                <option value="L">Lempiras (L)</option>
-                <option value="$">Dólares ($)</option>
-              </select>
+              {monedaFija ? (
+                <input className={inputClass} value={monedaFija === "$" ? "Dólares ($)" : "Lempiras (L)"} disabled />
+              ) : (
+                <select className={inputClass} value={draft.moneda} onChange={(e) => set("moneda", e.target.value as CurrencyCode)}>
+                  <option value="L">Lempiras (L)</option>
+                  <option value="$">Dólares ($)</option>
+                </select>
+              )}
             </div>
             <div>
               <label className={labelClass}>Fecha de cotización</label>
               <input type="date" className={inputClass} value={draft.fechaCotizacion} onChange={(e) => set("fechaCotizacion", e.target.value)} />
             </div>
-            <div>
-              <label className={labelClass}>Suma asegurada</label>
-              <input type="number" min={0} step="0.01" className={inputClass} value={draft.sumaAsegurada} onChange={(e) => set("sumaAsegurada", e.target.value)} />
-            </div>
+            {!sinSumaAsegurada && (
+              <div>
+                <label className={labelClass}>Suma asegurada</label>
+                <input type="number" min={0} step="0.01" className={inputClass} value={draft.sumaAsegurada} onChange={(e) => set("sumaAsegurada", e.target.value)} />
+              </div>
+            )}
             <div>
               <label className={labelClass}>Prima</label>
               <input type="number" min={0} step="0.01" className={inputClass} value={draft.prima} onChange={(e) => set("prima", e.target.value)} />
@@ -422,7 +464,8 @@ export const CotizacionesPanel = ({
                     )}
                   </div>
                   <p className="text-xs text-slate-500 [overflow-wrap:anywhere]">
-                    {[item.producto, item.tipoCotizacion].filter(Boolean).join(" · ") || "Sin producto"}
+                    {[item.producto, item.tipoCotizacion].filter(Boolean).join(" · ") ||
+                      `Sin ${productoLabel.toLowerCase()}`}
                     {" · "}
                     {formatDate(item.fechaCotizacion)}
                   </p>
@@ -434,7 +477,7 @@ export const CotizacionesPanel = ({
                   <div className="font-semibold text-slate-900">
                     {item.prima != null ? formatCurrency(item.prima, item.moneda) : "Prima —"}
                   </div>
-                  {Boolean(item.sumaAsegurada) && item.sumaAsegurada != null && (
+                  {!sinSumaAsegurada && Boolean(item.sumaAsegurada) && item.sumaAsegurada != null && (
                     <div className="text-slate-500">SA {formatCurrency(item.sumaAsegurada, item.moneda)}</div>
                   )}
                 </div>
@@ -482,7 +525,7 @@ export const CotizacionesPanel = ({
           if (target) void run(() => service.elegir(registroId, target.id));
         }}
         title="Cerrar con esta compañía"
-        message={`La gestión quedará con ${confirmElegir?.compania ?? ""} (producto y prima de esta cotización) y las demás cotizaciones se bloquearán.`}
+        message={`La gestión quedará con ${confirmElegir?.compania ?? ""} (${productoLabel.toLowerCase()} y prima de esta cotización) y las demás cotizaciones se bloquearán.`}
         confirmText="Elegir compañía"
       />
     </section>

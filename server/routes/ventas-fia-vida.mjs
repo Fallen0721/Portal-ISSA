@@ -7,6 +7,7 @@ export const ventasFiaVidaRouter = createGestionRouter({
   restrictViewByOwner: true,
   bitacoraTable: "bitacora_fia_vida",
   includeLegacyFields: false,
+  cotizacionesPorCompania: true,
   extraColumns: [
     { column: "fecha_renovacion", bodyKey: "fechaRenovacion", type: "date", label: "Fecha de renovación" },
     { column: "producto_detalle", bodyKey: "productoDetalle", type: "string", label: "Detalle del producto", maxLength: 190 },

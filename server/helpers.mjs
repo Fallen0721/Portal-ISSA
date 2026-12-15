@@ -839,12 +839,12 @@ export const assertCommercialDateOrder = ({ prospecto, ingreso, cierre }) => {
   const i = dayKey(ingreso);
   const c = dayKey(cierre);
   if (p && i && i < p) {
-    throw badRequest("La fecha de ingreso no puede ser anterior a la fecha de prospecto");
+    throw badRequest("La fecha de cotización no puede ser anterior a la fecha de prospecto");
   }
   if (c && (i ?? p) && c < (i ?? p)) {
     throw badRequest(
       i
-        ? "La fecha de cierre no puede ser anterior a la fecha de ingreso"
+        ? "La fecha de cierre no puede ser anterior a la fecha de cotización"
         : "La fecha de cierre no puede ser anterior a la fecha de prospecto",
     );
   }

@@ -539,7 +539,7 @@ export const VentaFormDrawer = ({
           />
         </div>
         <p className="-mt-2 text-xs text-slate-500">
-          La fecha de ingreso se llena sola al pasar a cotización y la de cierre al cerrar; ambas se pueden corregir.
+          La fecha de cotización se llena sola al pasar a cotización y la de cierre al cerrar; ambas se pueden corregir.
         </p>
 
         {currentResult === "perdida" && (

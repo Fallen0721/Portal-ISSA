@@ -1343,6 +1343,16 @@ const runMigrations = async () => {
       );
     }
   });
+  // FIA también registra cotizaciones por compañía: mismos tipos de partida.
+  await runOnce("2026-11-25_seed_tipos_cotizacion_fia", async () => {
+    for (const nombre of ["Nueva", "Renovación", "Ajuste / Endoso", "Comparativo"]) {
+      await pool.query(
+        `INSERT IGNORE INTO catalogo_tipos_cotizacion (id, nombre, portal, creado_en, actualizado_en)
+         VALUES (UUID(), ?, 'fia', NOW(), NOW())`,
+        [nombre],
+      );
+    }
+  });
 
   // Personas y Daños también prospectan: reciben la etapa comercial (antes
   // todos sus status eran de cotización en adelante, lo que obligaba a tener

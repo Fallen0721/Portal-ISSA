@@ -152,6 +152,10 @@ export const createGestionRouter = ({
   // Portal ISSA: prospectos sin producto/compañía hasta cotizar, fecha de
   // prospecto editable y varias cotizaciones (una por compañía) por gestión.
   prospectMode = false,
+  // Varias cotizaciones (una por compañía) por gestión, con elección de la
+  // compañía ganadora. Va con prospectMode en ISSA; FIA lo activa sin las
+  // reglas de prospecto.
+  cotizacionesPorCompania = prospectMode,
 }) => {
   const router = Router();
   const portal = portalForArea(area);
@@ -441,23 +445,25 @@ export const createGestionRouter = ({
       const fechaProspecto = prospectMode
         ? resolveFechaProspecto(body.fechaIngreso, toDbDateTime(current.fechaIngreso))
         : toDbDateTime(current.fechaIngreso);
-      if (prospectMode) {
+      if (cotizacionesPorCompania) {
         // Con una cotización elegida, compañía y producto los define ella.
         const { chosen } = await getChosenCotizacion(tableName, current.id);
         if (chosen) {
           compania = chosen.compania;
           producto = chosen.producto ?? producto;
         }
+        await assertWinnerChosen({
+          tabla: tableName,
+          registroId: current.id,
+          resultado: commercial.resultadoComercial,
+        });
+      }
+      if (prospectMode) {
         assertProspectFields({ automation: commercial.automation, producto, compania });
         assertCommercialDateOrder({
           prospecto: fechaProspecto,
           ingreso: commercial.fechaCotizacion,
           cierre: commercial.fechaCierre,
-        });
-        await assertWinnerChosen({
-          tabla: tableName,
-          registroId: current.id,
-          resultado: commercial.resultadoComercial,
         });
       }
 
@@ -536,7 +542,7 @@ export const createGestionRouter = ({
       await getPool().query(`DELETE FROM ${tableName} WHERE id = ?`, [
         req.params.id,
       ]);
-      if (prospectMode) await deleteCotizacionesFor(tableName, req.params.id);
+      if (cotizacionesPorCompania) await deleteCotizacionesFor(tableName, req.params.id);
       res.json({ ok: true });
     }),
   );
@@ -655,7 +661,7 @@ export const createGestionRouter = ({
     );
   }
 
-  if (prospectMode) {
+  if (cotizacionesPorCompania) {
     attachCotizacionesRoutes(router, {
       tabla: tableName,
       guard: (req, res) => guard(req, res),

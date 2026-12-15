@@ -7,6 +7,7 @@ export const ventasFiaViajeRouter = createGestionRouter({
   restrictViewByOwner: true,
   bitacoraTable: "bitacora_fia_viaje",
   includeLegacyFields: false,
+  cotizacionesPorCompania: true,
   extraColumns: [
     { column: "tipo_poliza", bodyKey: "tipoPoliza", type: "string", label: "Tipo de póliza", maxLength: 60 },
     { column: "destino", bodyKey: "destino", type: "string", label: "Destino", maxLength: 190 },

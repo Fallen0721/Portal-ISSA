@@ -12,7 +12,7 @@ import {
   toDbDateTime,
 } from "../helpers.mjs";
 
-// Cotizaciones por compañía dentro de una misma gestión (portal ISSA).
+// Cotizaciones por compañía dentro de una misma gestión (ISSA y FIA).
 // Un prospecto se cotiza con varias compañías; al decidirse por una, esa
 // cotización queda "Aceptada", la gestión toma su compañía/producto/prima y
 // las demás quedan rechazadas y bloqueadas.
@@ -87,11 +87,14 @@ export const assertWinnerChosen = async ({ tabla, registroId, resultado }) => {
   }
 };
 
+// Vida (ISSA y FIA) cotiza la prima básica; la neta = planeada + básica.
+const TABLAS_VIDA = ["ventas_vida", "ventas_fia_vida"];
+
 // Prima principal de cada tabla de gestión (para sembrar y para aplicar la
 // cotización elegida).
 const primaDeGestion = (tabla, record) => {
   if (tabla === "ventas") return record.primaNetaAnual ?? null;
-  if (tabla === "ventas_vida") return record.primaBasica ?? null;
+  if (TABLAS_VIDA.includes(tabla)) return record.primaBasica ?? null;
   return record.primaNeta ?? null;
 };
 
@@ -108,9 +111,9 @@ const aplicarCotizacionElegida = async (executor, tabla, registroId, cot) => {
     );
     return;
   }
-  if (tabla === "ventas_vida") {
+  if (TABLAS_VIDA.includes(tabla)) {
     await executor.query(
-      `UPDATE ventas_vida SET compania = ?, producto = ?, moneda = ?, suma_asegurada = ?,
+      `UPDATE ${tabla} SET compania = ?, producto = ?, moneda = ?, suma_asegurada = ?,
          prima_basica = ?, prima_neta = COALESCE(prima_planeada, 0) + ?, actualizado_en = ?
        WHERE id = ?`,
       [...base, prima, prima, ts, registroId],

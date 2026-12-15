@@ -40,7 +40,7 @@ export const isCotizada = (item: { status: string; fechaCotizacion?: string | nu
 
 export const DATE_LABELS = {
   prospecto: "Fecha de prospecto",
-  ingreso: "Fecha de ingreso",
+  ingreso: "Fecha de cotización",
   cierre: "Fecha de cierre",
 } as const;
 

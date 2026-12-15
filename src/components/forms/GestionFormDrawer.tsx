@@ -26,11 +26,14 @@ import {
   createCotizacionesGestionService,
 } from "../../services/cotizacionesGestion.service";
 
-// Cotizaciones por compañía: solo las gestiones del Portal ISSA.
+// Cotizaciones por compañía: todas las gestiones de ISSA y FIA.
 const COTIZACIONES_SERVICES: Record<string, CotizacionesGestionService> = {
   vida: createCotizacionesGestionService("/api/ventas-vida"),
   salud: createCotizacionesGestionService("/api/ventas-salud"),
   "daños": createCotizacionesGestionService("/api/ventas-generales"),
+  fia_vida: createCotizacionesGestionService("/api/ventas-fia-vida"),
+  fia_salud: createCotizacionesGestionService("/api/ventas-fia-salud"),
+  fia_viaje: createCotizacionesGestionService("/api/ventas-fia-viaje"),
 };
 
 interface GestionFormDrawerProps {
@@ -131,10 +134,10 @@ export const GestionFormDrawer = ({
   lineaFia,
   autoNewCotizacion = false,
 }: GestionFormDrawerProps) => {
-  // Portal ISSA: prospectos sin producto/compañía, fecha de prospecto editable
-  // y cotizaciones por compañía. FIA conserva su comportamiento.
+  // Portal ISSA: prospectos sin producto/compañía y fecha de prospecto
+  // editable. Las cotizaciones por compañía aplican a ISSA y FIA.
   const prospectMode = !lineaFia;
-  const cotizacionesService = prospectMode ? COTIZACIONES_SERVICES[productArea] : undefined;
+  const cotizacionesService = COTIZACIONES_SERVICES[productArea];
   const [companiaElegida, setCompaniaElegida] = useState<string | null>(null);
   const { user } = useAuth();
   const isElevated =
@@ -395,6 +398,11 @@ export const GestionFormDrawer = ({
             service={cotizacionesService}
             registroId={initialData.id}
             catalogArea={productArea}
+            portal={portal}
+            monedaFija={lineaFia ? "$" : undefined}
+            sinSumaAsegurada={lineaFia === "viaje"}
+            productosPorCompania={filterProductoByCompania}
+            productoLabel={filterProductoByCompania ? "Plan" : "Producto"}
             canEdit
             resultado={initialData.resultadoComercial}
             autoOpenNew={autoNewCotizacion}
@@ -414,6 +422,10 @@ export const GestionFormDrawer = ({
                   ...current,
                   compania: elegida.compania,
                   producto: elegida.producto ?? current.producto,
+                  // FIA Vida: el detalle (Índice/Plazo) depende del producto.
+                  ...(lineaFia === "vida" && (elegida.producto ?? current.producto) !== current.producto
+                    ? { productoDetalle: null }
+                    : {}),
                   moneda: elegida.moneda,
                   sumaAsegurada: elegida.sumaAsegurada ?? current.sumaAsegurada,
                   ...(isVida
@@ -744,7 +756,7 @@ export const GestionFormDrawer = ({
         </div>
         {prospectMode && (
           <p className="-mt-2 text-xs text-slate-500">
-            La fecha de ingreso se llena sola al pasar a cotización y la de cierre al cerrar; ambas se pueden corregir.
+            La fecha de cotización se llena sola al pasar a cotización y la de cierre al cerrar; ambas se pueden corregir.
           </p>
         )}
 
