@@ -1,6 +1,7 @@
-import { useMemo } from "react";
-import ReactECharts from "echarts-for-react";
-import { DollarSign, Download, FileText, Package, Percent, TrendingUp, UserPlus, Users } from "lucide-react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { Download, Loader2 } from "lucide-react";
+import { useAuth } from "../../hooks/useAuth";
+import { useToast } from "../../hooks/useToast";
 import {
   PeriodItem,
   ProductoBreakdownRow,
@@ -8,78 +9,240 @@ import {
   isCotizada,
   splitPeriod,
 } from "../../utils/commercialWorkflow";
+import { exportDashboardPdf } from "../../utils/exportDashboardPdf";
 import { formatCurrency } from "../../utils/format";
-import { KpiCard } from "../kpi/KpiCard";
+import { BarList, countBy } from "../charts/BarList";
+import { TrendChart, type TrendPoint } from "../charts/TrendChart";
+import { DateFilter, SelectFilter } from "../filters/fields";
+import { DashboardBodySkeleton } from "./DashboardSkeleton";
+import { FilterBar } from "../ui/FilterBar";
+import { Kpi, KpiBand } from "../ui/KpiBand";
+import { PageHeader } from "../ui/PageHeader";
+import { Section } from "../ui/Section";
+import { SegmentedControl } from "../ui/SegmentedControl";
+import { cn } from "../ui/cn";
+import { buttonStyles, tableStyles } from "../ui/styles";
+
+// ── Marco común de los dashboards ─────────────────────────────────────────
+
+export type VistaResumen = "estadistico" | "detallado";
+
+const VISTAS = [
+  { value: "estadistico", label: "Estadístico" },
+  { value: "detallado", label: "Detallado" },
+] as const satisfies readonly { value: VistaResumen; label: string }[];
+
+export const vistaLabel = (vista: VistaResumen) =>
+  vista === "estadistico" ? "Estadístico" : "Detallado";
+
+/** Filtros de un dashboard: periodo, vista y producto. */
+export const useDashboardFiltros = () => {
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [vista, setVista] = useState<VistaResumen>("estadistico");
+  const [producto, setProducto] = useState("all");
+  return {
+    dateFrom,
+    dateTo,
+    vista,
+    producto,
+    setProducto,
+    /** Propiedades que espera DashboardFrame. */
+    periodo: { dateFrom, dateTo, onDateFromChange: setDateFrom, onDateToChange: setDateTo },
+    selectorVista: { vista, onVistaChange: setVista },
+  };
+};
+
+export type DashboardFiltros = ReturnType<typeof useDashboardFiltros>;
+
+const getGreeting = () => {
+  const h = new Date().getHours();
+  if (h < 12) return "Buenos días";
+  if (h < 18) return "Buenas tardes";
+  return "Buenas noches";
+};
+
+interface SelectorFiltro {
+  value: string;
+  onChange: (value: string) => void;
+  options: string[];
+}
+
+interface DashboardFrameProps {
+  /** Contexto bajo el saludo ("Riesgos Generales"). */
+  description: string;
+  /** Selector de línea o sección, junto a las acciones. */
+  sectionSelector?: ReactNode;
+  vista?: VistaResumen;
+  onVistaChange?: (vista: VistaResumen) => void;
+  dateFrom: string;
+  dateTo: string;
+  onDateFromChange: (value: string) => void;
+  onDateToChange: (value: string) => void;
+  vendedor?: SelectorFiltro;
+  producto?: SelectorFiltro;
+  pdf: { filename: string; title: string; subtitle?: string };
+  /** Muestra el esqueleto en lugar del reporte. */
+  loading?: boolean;
+  /** Contenido que se exporta al PDF. */
+  children: ReactNode;
+  /** Contenido solo de pantalla, debajo del reporte. */
+  after?: ReactNode;
+}
+
+/** Saludo, selectores, filtros y descarga en PDF; el reporte va como contenido. */
+export const DashboardFrame = ({
+  description,
+  sectionSelector,
+  vista,
+  onVistaChange,
+  dateFrom,
+  dateTo,
+  onDateFromChange,
+  onDateToChange,
+  vendedor,
+  producto,
+  pdf,
+  loading = false,
+  children,
+  after,
+}: DashboardFrameProps) => {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const reportRef = useRef<HTMLDivElement>(null);
+  const [exporting, setExporting] = useState(false);
+
+  const handleDownload = async () => {
+    if (!reportRef.current) return;
+    setExporting(true);
+    try {
+      const periodo = `${dateFrom || "Inicio"} - ${dateTo || "Hoy"}`;
+      await exportDashboardPdf({
+        element: reportRef.current,
+        filename: pdf.filename,
+        title: pdf.title,
+        subtitle: pdf.subtitle ? `${pdf.subtitle} | ${periodo}` : periodo,
+      });
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "No se pudo generar el PDF", "error");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const canReset =
+    Boolean(dateFrom || dateTo) ||
+    (vendedor ? vendedor.value !== "all" : false) ||
+    (producto ? producto.value !== "all" : false);
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title={`${getGreeting()}, ${user?.name?.split(" ")[0] ?? "Usuario"}`}
+        description={description}
+        actions={
+          <>
+            {sectionSelector}
+            {vista && onVistaChange ? (
+              <SegmentedControl
+                ariaLabel="Tipo de resumen"
+                options={VISTAS}
+                value={vista}
+                onChange={onVistaChange}
+              />
+            ) : null}
+            <button
+              type="button"
+              onClick={() => void handleDownload()}
+              disabled={exporting || loading}
+              className={buttonStyles.secondary}
+            >
+              {exporting ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
+              {exporting ? "Generando…" : "Descargar PDF"}
+            </button>
+          </>
+        }
+      />
+
+      <FilterBar
+        canReset={canReset}
+        onReset={() => {
+          onDateFromChange("");
+          onDateToChange("");
+          vendedor?.onChange("all");
+          producto?.onChange("all");
+        }}
+      >
+        <DateFilter label="Desde" value={dateFrom} onChange={onDateFromChange} />
+        <DateFilter label="Hasta" value={dateTo} onChange={onDateToChange} />
+        {vendedor ? (
+          <SelectFilter label="Vendedor" {...vendedor} className="sm:w-52" />
+        ) : null}
+        {producto ? (
+          <SelectFilter label="Producto" {...producto} className="sm:w-52" />
+        ) : null}
+      </FilterBar>
+
+      {loading ? (
+        <DashboardBodySkeleton />
+      ) : (
+        <div ref={reportRef} className="space-y-4">
+          {children}
+        </div>
+      )}
+
+      {after}
+    </div>
+  );
+};
 
 // ── Reportería por producto (cambios nov-2026) ────────────────────────────
 
-export const ProductoFilter = ({
-  value,
-  onChange,
-  productos,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  productos: string[];
-}) => (
-  <div className="flex min-w-0 items-center gap-2">
-    <span className="text-sm font-bold text-slate-700">Producto:</span>
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="min-w-0 max-w-[16rem] truncate rounded-lg border border-slate-300 bg-slate-50 p-2 text-sm text-slate-900 outline-none focus:border-primary"
-    >
-      <option value="all">Todos</option>
-      {productos.map((p) => (
-        <option key={p} value={p}>{p}</option>
-      ))}
-    </select>
-  </div>
-);
+const PRODUCTO_COLS = ["Prospectos", "Gestiones", "Cerradas", "Conversión", "Prima (L)", "Prima ($)"];
 
-export const ProductoBreakdownTable = ({ rows }: { rows: ProductoBreakdownRow[] }) => (
-  <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm" data-pdf-page-section>
-    <h3 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-slate-500">
-      <Package size={16} className="text-primary" />
-      Reporte por producto
-    </h3>
-    {rows.length === 0 ? (
-      <p className="py-6 text-center text-sm text-slate-400">Sin datos en el periodo.</p>
-    ) : (
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase text-slate-500">
-              <th className="py-2 pr-3">Producto</th>
-              <th className="py-2 pr-3 text-right">Prospectos</th>
-              <th className="py-2 pr-3 text-right">Gestiones</th>
-              <th className="py-2 pr-3 text-right">Cerradas</th>
-              <th className="py-2 pr-3 text-right">Conversión</th>
-              <th className="py-2 pr-3 text-right">Prima (L)</th>
-              <th className="py-2 text-right">Prima ($)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.producto} className="border-b border-slate-100 last:border-0">
-                <td className="max-w-[16rem] py-2 pr-3 font-medium text-slate-800 [overflow-wrap:anywhere]">{row.producto}</td>
-                <td className="py-2 pr-3 text-right tabular-nums text-slate-600">{row.prospectos}</td>
-                <td className="py-2 pr-3 text-right tabular-nums text-slate-600">{row.gestiones}</td>
-                <td className="py-2 pr-3 text-right tabular-nums font-semibold text-slate-900">{row.cerradas}</td>
-                <td className="py-2 pr-3 text-right tabular-nums text-slate-600">{row.conversion}%</td>
-                <td className="whitespace-nowrap py-2 pr-3 text-right tabular-nums text-slate-600">{formatCurrency(row.primaL, "L")}</td>
-                <td className="whitespace-nowrap py-2 text-right tabular-nums text-slate-600">{formatCurrency(row.primaD, "$")}</td>
+export const ProductoBreakdownTable = ({ rows }: { rows: ProductoBreakdownRow[] }) => {
+  const num = cn(tableStyles.td, tableStyles.num, "whitespace-nowrap");
+  return (
+    <Section title="Reporte por producto" bodyClassName="p-0" data-pdf-page-section>
+      {rows.length === 0 ? (
+        <p className="py-8 text-center text-[13px] text-slate-500">Sin datos en el periodo.</p>
+      ) : (
+        <div className={tableStyles.wrapper}>
+          <table className={cn(tableStyles.table, "min-w-[680px]")}>
+            <thead>
+              <tr>
+                <th className={tableStyles.th}>Producto</th>
+                {PRODUCTO_COLS.map((label) => (
+                  <th key={label} className={cn(tableStyles.th, "text-right")}>
+                    {label}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    )}
-  </div>
-);
+            </thead>
+            <tbody className="[&>tr:last-child>td]:border-b-0">
+              {rows.map((row) => (
+                <tr key={row.producto} className={tableStyles.row}>
+                  <td className={cn(tableStyles.td, "max-w-[18rem] text-slate-900 [overflow-wrap:anywhere]")}>
+                    {row.producto}
+                  </td>
+                  <td className={num}>{row.prospectos}</td>
+                  <td className={num}>{row.gestiones}</td>
+                  <td className={num}>{row.cerradas}</td>
+                  <td className={num}>{row.conversion}%</td>
+                  <td className={num}>{formatCurrency(row.primaL, "L")}</td>
+                  <td className={num}>{formatCurrency(row.primaD, "$")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Section>
+  );
+};
 
 /**
- * Tarjetas de Personas/Daños: prospectos aparte (la etapa de contacto no es
+ * Cifras de Personas/Daños: prospectos aparte (la etapa de contacto no es
  * gestión realizada), gestiones por fecha de ingreso y ventas por fecha de
  * cierre, más el cuadro por producto.
  */
@@ -88,7 +251,7 @@ export const GestionPeriodKpis = <T extends PeriodItem>({
   dateFrom,
   dateTo,
   primaOf,
-  primaLabel = "Prima Neta",
+  primaLabel = "Prima neta",
 }: {
   items: T[];
   dateFrom: string;
@@ -106,141 +269,135 @@ export const GestionPeriodKpis = <T extends PeriodItem>({
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4" data-pdf-page-section>
-        <KpiCard title="Prospectos" value={String(period.prospectos.length)} icon={UserPlus} variant="neutral" />
-        <KpiCard title="Gestiones del Periodo" value={String(period.gestiones.length)} icon={FileText} variant="neutral" />
-        <KpiCard title="Ventas Cerradas" value={String(period.cerradas.length)} icon={TrendingUp} variant="primary" />
-        <KpiCard title="Conversión" value={`${period.conversion}%`} icon={Percent} variant="primary" />
-        <KpiCard title="Gestiones Pendientes" value={String(period.activas.length)} icon={Users} variant="neutral" />
-        <KpiCard title={`${primaLabel} (L)`} value={formatCurrency(prima("L"), "L")} icon={DollarSign} variant="neutral" />
-        <KpiCard title={`${primaLabel} ($)`} value={formatCurrency(prima("$"), "$")} icon={DollarSign} variant="accent" />
-      </div>
+      <KpiBand data-pdf-page-section>
+        <Kpi label="Prospectos" value={period.prospectos.length} />
+        <Kpi label="Gestiones del periodo" value={period.gestiones.length} />
+        <Kpi label="Gestiones pendientes" value={period.activas.length} />
+        <Kpi label="Ventas cerradas" value={period.cerradas.length} />
+        <Kpi label="Conversión" value={`${period.conversion}%`} />
+        <Kpi label={`${primaLabel} (L)`} value={formatCurrency(prima("L"), "L")} />
+        <Kpi label={`${primaLabel} ($)`} value={formatCurrency(prima("$"), "$")} />
+      </KpiBand>
       <ProductoBreakdownTable rows={breakdown} />
     </>
   );
 };
 
-// Piezas de dashboard reutilizadas por los distintos roles (Comercial,
-// Personas, Daños, FIA...) para no duplicar la misma tarjeta/gráfica en cada
-// dashboard nuevo.
+// ── Gráficas por línea (Personas, Daños y FIA) ────────────────────────────
 
-export const DateRangeFilter = ({
-  dateFrom,
-  dateTo,
-  onFromChange,
-  onToChange,
-}: {
-  dateFrom: string;
-  dateTo: string;
-  onFromChange: (v: string) => void;
-  onToChange: (v: string) => void;
-}) => (
-  <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-    <span className="text-sm font-bold text-slate-700">Período:</span>
-    <div className="flex items-center gap-2">
-      <label className="text-xs text-slate-500">Desde</label>
-      <input
-        type="date"
-        value={dateFrom}
-        onChange={(e) => onFromChange(e.target.value)}
-        className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-800 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-      />
-    </div>
-    <div className="flex items-center gap-2">
-      <label className="text-xs text-slate-500">Hasta</label>
-      <input
-        type="date"
-        value={dateTo}
-        onChange={(e) => onToChange(e.target.value)}
-        className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-800 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-      />
-    </div>
-    {(dateFrom || dateTo) && (
-      <button
-        type="button"
-        onClick={() => { onFromChange(""); onToChange(""); }}
-        className="text-xs text-slate-400 underline hover:text-slate-600"
-      >
-        Limpiar
-      </button>
-    )}
-  </div>
-);
-
-export const DownloadSummaryButton = ({ onClick }: { onClick: () => void }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 shadow-sm transition-colors hover:bg-slate-50"
-  >
-    <Download size={16} />
-    Descargar PDF
-  </button>
-);
-
-const MONTH_NAMES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
-export const formatMonth = (m: string) => {
-  const [year, month] = m.split("-");
-  return `${MONTH_NAMES[parseInt(month) - 1]} ${year.slice(2)}`;
-};
-
-export const makePieOption = (items: { name: string; value: number }[], seriesName: string) => ({
-  tooltip: { trigger: "item" as const, formatter: "{b}: {c} ({d}%)" },
-  legend: { bottom: 0, left: "center", type: "scroll" as const, textStyle: { fontSize: 11 } },
-  series: [{
-    name: seriesName,
-    type: "pie",
-    radius: ["40%", "65%"],
-    center: ["50%", "44%"],
-    avoidLabelOverlap: false,
-    itemStyle: { borderRadius: 8, borderColor: "#fff", borderWidth: 2 },
-    label: { show: true, formatter: "{d}%", fontSize: 11, fontWeight: "bold" as const },
-    emphasis: { label: { show: true, fontSize: 16, fontWeight: "bold" as const } },
-    labelLine: { show: true },
-    data: items,
-  }],
-});
-
-export type DashboardWorkflowItem = {
+export type LineaItem = {
   vendedor: string;
   status: string;
+  compania: string;
+  canal: string;
+  moneda: "L" | "$";
+  fechaIngreso: string;
   resultadoComercial: "pendiente" | "ganada" | "perdida" | "cancelada";
   fechaCotizacion?: string | null;
 };
 
-export const WorkflowPerformanceCharts = ({ data }: { data: DashboardWorkflowItem[] }) => {
-  const vendorOption = useMemo(() => {
-    const counts: Record<string, number> = {};
-    data.filter((item) => item.status === "Cerrado").forEach((item) => {
-      const key = item.vendedor || "Sin vendedor";
-      counts[key] = (counts[key] || 0) + 1;
-    });
-    const rows = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-    return {
-      tooltip: { trigger: "axis" as const },
-      grid: { left: "3%", right: "4%", bottom: "3%", containLabel: true },
-      xAxis: { type: "value" as const, minInterval: 1 },
-      yAxis: { type: "category" as const, data: rows.map(([name]) => name) },
-      series: [{ type: "bar" as const, data: rows.map(([, value]) => value), itemStyle: { color: "#005aa7", borderRadius: [0, 4, 4, 0] }, label: { show: true, position: "right" as const } }],
-    };
-  }, [data]);
+export const LineaCharts = <T extends LineaItem>({
+  data,
+  primaOf,
+  primaLabel = "Prima neta",
+}: {
+  data: T[];
+  primaOf: (item: T) => number;
+  primaLabel?: string;
+}) => {
+  const trend = useMemo<TrendPoint[]>(
+    () =>
+      data.map((item) => ({ fecha: item.fechaIngreso, moneda: item.moneda, prima: primaOf(item) || 0 })),
+    [data, primaOf],
+  );
 
-  const funnelOption = useMemo(() => {
-    const quoted = data.filter(isCotizada).length;
-    const pending = data.filter((item) => item.resultadoComercial === "pendiente").length;
-    const won = data.filter((item) => item.status === "Cerrado").length;
-    return {
-      tooltip: { trigger: "item" as const, formatter: "{b}: {c}" },
-      series: [{ type: "funnel" as const, left: "10%", width: "80%", label: { show: true, position: "inside" as const, color: "#fff", fontWeight: "bold" as const }, data: [
-        { name: "Cotizadas", value: quoted, itemStyle: { color: "#005aa7" } },
-        { name: "Pendientes", value: pending, itemStyle: { color: "#de5b14" } },
-        { name: "Cerradas", value: won, itemStyle: { color: "#0d9488" } },
-      ] }],
-    };
-  }, [data]);
+  if (data.length === 0) return null;
 
-  return <div className="grid grid-cols-1 gap-6 lg:grid-cols-2" data-pdf-page-section>
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h3 className="mb-3 text-sm font-bold uppercase text-slate-500">Producción por vendedor</h3><ReactECharts option={vendorOption} style={{ height: "280px" }} /></div>
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h3 className="mb-3 text-sm font-bold uppercase text-slate-500">Embudo comercial</h3><ReactECharts option={funnelOption} style={{ height: "280px" }} /></div>
-  </div>;
+  const cerradas = data.filter((item) => item.status === "Cerrado");
+  const avance = [
+    { label: "Cotizadas", value: data.filter(isCotizada).length },
+    { label: "Pendientes", value: data.filter((i) => i.resultadoComercial === "pendiente").length },
+    { label: "Cerradas", value: cerradas.length },
+  ];
+
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3" data-pdf-page-section>
+        <Section title="Tendencia mensual" className="lg:col-span-2">
+          <TrendChart data={trend} countLabel="Gestiones" primaLabel={primaLabel} />
+        </Section>
+        <Section title="Por status">
+          <BarList items={countBy(data, (i) => i.status)} showShare max={9} />
+        </Section>
+      </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2" data-pdf-page-section>
+        <Section title="Por compañía">
+          <BarList items={countBy(data, (i) => i.compania || "Sin compañía")} showShare />
+        </Section>
+        <Section title="Por canal">
+          <BarList items={countBy(data, (i) => i.canal || "Sin canal")} showShare />
+        </Section>
+        <Section title="Cierres por vendedor">
+          <BarList
+            items={countBy(cerradas, (i) => i.vendedor || "Sin vendedor")}
+            emptyLabel="Sin cierres en el periodo."
+          />
+        </Section>
+        <Section title="Avance de las gestiones">
+          <BarList items={avance} keepOrder />
+        </Section>
+      </div>
+    </>
+  );
+};
+
+// ── Metas del mes ─────────────────────────────────────────────────────────
+
+export interface MetaAvance {
+  id: string;
+  label: string;
+  produccion: number;
+  target: number;
+  moneda: "L" | "$";
+  /** Escala alcanzada ("Escala 90%", "Sin producción"). */
+  nivel: string;
+  bono: number | null;
+  bonoLabel: string;
+}
+
+export const MetasDelMes = ({ metas }: { metas: MetaAvance[] }) => {
+  if (metas.length === 0) return null;
+  return (
+    <div data-pdf-page-section>
+      <h2 className="mb-2 text-[14px] font-semibold leading-[18px] tracking-[0.16px] text-slate-900">
+        Mis metas del mes
+      </h2>
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded border border-slate-200 bg-white sm:grid-cols-2 lg:grid-cols-3 [&>*]:shadow-[0_0_0_1px_theme(colors.slate.200)]">
+        {metas.map((meta) => {
+          const avance = meta.target > 0 ? Math.min(meta.produccion / meta.target, 1) : 0;
+          return (
+            <Kpi
+              key={meta.id}
+              label={meta.label}
+              value={formatCurrency(meta.produccion, meta.moneda)}
+              progress={avance}
+              caption={
+                <>
+                  <span className="block">
+                    {(avance * 100).toFixed(1)}% de {formatCurrency(meta.target, meta.moneda)} ·{" "}
+                    {meta.nivel}
+                  </span>
+                  {meta.bono !== null && meta.bono > 0 ? (
+                    <span className="mt-0.5 block text-slate-700">
+                      {meta.bonoLabel}: {formatCurrency(meta.bono, meta.moneda)}
+                    </span>
+                  ) : null}
+                </>
+              }
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
 };

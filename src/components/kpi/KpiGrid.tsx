@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Users, FileText, BarChart3, DollarSign, Percent, ClipboardList, UserPlus } from "lucide-react";
+import { TrendingDown, TrendingUp } from "lucide-react";
 import {
   endOfMonth,
   endOfWeek,
@@ -13,7 +13,7 @@ import {
   subWeeks,
   subYears,
 } from "date-fns";
-import { KpiCard } from "./KpiCard";
+import { Kpi, KpiBand } from "../ui/KpiBand";
 import { Venta } from "../../types/models";
 import { formatCurrency } from "../../utils/format";
 import { splitPeriod } from "../../utils/commercialWorkflow";
@@ -103,55 +103,35 @@ export const KpiGrid = ({
 
   const trendLabel = dateFilter ? TREND_LABELS[dateFilter] : undefined;
 
+  const tendencia = (trend?: { value: number; isPositive: boolean }) => {
+    if (!trend) return undefined;
+    const Icon = trend.isPositive ? TrendingUp : TrendingDown;
+    return (
+      <span className="inline-flex items-center gap-1">
+        <Icon size={13} className={trend.isPositive ? "text-emerald-700" : "text-red-600"} />
+        {trend.isPositive ? "+" : "−"}
+        {trend.value}% {trendLabel}
+      </span>
+    );
+  };
+
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <KpiCard
-        title="Prima Neta (L)"
+    <KpiBand data-pdf-page-section>
+      <Kpi label="Prospectos" value={period.prospectos.length} />
+      <Kpi label="Gestiones del periodo" value={gestionesPeriodo} />
+      <Kpi label="Gestiones activas" value={gestionesActivas} caption={tendencia(trends?.gestiones)} />
+      <Kpi label="Ventas del periodo" value={ventasPeriodo} caption={tendencia(trends?.ventas)} />
+      <Kpi label="Conversión comercial" value={`${period.conversion}%`} />
+      <Kpi
+        label="Prima neta (L)"
         value={formatCurrency(totalPrimaL, "L")}
-        icon={BarChart3}
-        variant="primary"
-        trend={trends?.primaL}
-        trendLabel={trendLabel}
+        caption={tendencia(trends?.primaL)}
       />
-      <KpiCard
-        title="Prima Neta ($)"
+      <Kpi
+        label="Prima neta ($)"
         value={formatCurrency(totalPrimaD, "$")}
-        icon={DollarSign}
-        variant="primary"
-        trend={trends?.primaD}
-        trendLabel={trendLabel}
+        caption={tendencia(trends?.primaD)}
       />
-      <KpiCard
-        title="Ventas del Periodo"
-        value={ventasPeriodo.toString()}
-        icon={FileText}
-        variant="accent"
-        trend={trends?.ventas}
-        trendLabel={trendLabel}
-      />
-      <KpiCard
-        title="Conversión Comercial"
-        value={`${period.conversion}%`}
-        icon={Percent}
-        variant="accent"
-      />
-      <KpiCard
-        title="Prospectos"
-        value={period.prospectos.length.toString()}
-        icon={UserPlus}
-      />
-      <KpiCard
-        title="Gestiones del Periodo"
-        value={gestionesPeriodo.toString()}
-        icon={ClipboardList}
-      />
-      <KpiCard
-        title="Gestiones Activas"
-        value={gestionesActivas.toString()}
-        icon={Users}
-        trend={trends?.gestiones}
-        trendLabel={trendLabel}
-      />
-    </div>
+    </KpiBand>
   );
 };

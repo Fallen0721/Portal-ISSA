@@ -1,4 +1,5 @@
 import { format } from "date-fns";
+import * as echarts from "echarts";
 import html2canvas from "html2canvas";
 import { jsPDF } from "jspdf";
 
@@ -9,278 +10,231 @@ interface ExportDashboardPdfOptions {
   title: string;
 }
 
+// Color de la franja superior y nombre al pie, según el portal activo.
+const PORTAL_PDF = {
+  issa: { color: [0, 90, 167], name: "Portal ISSA" },
+  fia: { color: [0, 51, 161], name: "Portal FIA" },
+} as const;
+
+const PAGE_BACKGROUND = "#ffffff";
+const CAPTURE_WIDTH = 1120;
+const CAPTURE_SCALE = 2;
+
 const getSafeFilename = (value: string) =>
   value
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-zA-Z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "")
     .toLowerCase();
 
-const createPdfCaptureNode = (element: HTMLElement) => {
-  const sourceCanvases = Array.from(element.querySelectorAll("canvas")).filter(
-    (canvas) => !canvas.closest("[data-pdf-exclude]"),
+const CHART_SELECTOR = "[_echarts_instance_]";
+
+// Las gráficas son canvas y no se copian al clonar: cada una se vuelve a
+// dibujar al ancho que ocupa en el PDF y se coloca como imagen.
+const renderChartImage = (source: HTMLElement, width: number) => {
+  const instance = echarts.getInstanceByDom(source);
+  if (!instance || width <= 0) return null;
+  const holder = document.createElement("div");
+  const height = source.clientHeight || instance.getHeight();
+  Object.assign(holder.style, {
+    height: `${height}px`,
+    left: "-10000px",
+    position: "absolute",
+    top: "0",
+    width: `${width}px`,
+  });
+  document.body.appendChild(holder);
+  const chart = echarts.init(holder, undefined, { width, height });
+  try {
+    chart.setOption({ ...instance.getOption(), animation: false });
+    const image = document.createElement("img");
+    image.src = chart.getDataURL({ pixelRatio: CAPTURE_SCALE, backgroundColor: "#ffffff" });
+    Object.assign(image.style, { display: "block", height: "auto", width: "100%" });
+    return image;
+  } finally {
+    chart.dispose();
+    holder.remove();
+  }
+};
+
+const createPdfCaptureNode = async (element: HTMLElement) => {
+  const sourceCharts = Array.from(element.querySelectorAll<HTMLElement>(CHART_SELECTOR)).filter(
+    (chart) => !chart.closest("[data-pdf-exclude]"),
   );
   const clone = element.cloneNode(true) as HTMLElement;
 
   clone.querySelectorAll("[data-pdf-exclude]").forEach((node) => node.remove());
   // Contenido que solo existe para el PDF (oculto en pantalla).
   clone.querySelectorAll<HTMLElement>("[data-pdf-only]").forEach((node) => {
-    node.style.display = "block";
+    node.style.setProperty("display", "block", "important");
   });
 
   Object.assign(clone.style, {
-    background: "#f8fafc",
+    background: PAGE_BACKGROUND,
     boxSizing: "border-box",
     left: "-10000px",
-    padding: "24px",
     position: "absolute",
     top: "0",
-    width: "1120px",
+    width: `${CAPTURE_WIDTH}px`,
     zIndex: "-1",
-  });
-
-  clone.querySelectorAll<HTMLElement>("[data-pdf-grid='statistical']").forEach((node) => {
-    node.style.display = "block";
-  });
-
-  clone.querySelectorAll<HTMLElement>("[data-pdf-card]").forEach((node) => {
-    node.style.marginBottom = "24px";
-    node.style.width = "100%";
-  });
-
-  clone.querySelectorAll<HTMLElement>(".shadow-sm, .shadow-md, .shadow-lg").forEach((node) => {
-    node.style.boxShadow = "none";
   });
 
   document.body.appendChild(clone);
 
-  const clonedCanvases = Array.from(clone.querySelectorAll("canvas"));
-  clonedCanvases.forEach((canvas, index) => {
-    const source = sourceCanvases[index];
-    if (!source) return;
-
-    canvas.width = source.width;
-    canvas.height = source.height;
-    canvas.style.width = source.style.width;
-    canvas.style.height = source.style.height;
-    const context = canvas.getContext("2d");
-    if (context) {
-      context.drawImage(source, 0, 0);
-    }
+  const clonedCharts = Array.from(clone.querySelectorAll<HTMLElement>(CHART_SELECTOR));
+  const images: HTMLImageElement[] = [];
+  clonedCharts.forEach((chart, index) => {
+    const source = sourceCharts[index];
+    const image = source ? renderChartImage(source, chart.clientWidth) : null;
+    if (!image) return;
+    chart.replaceChildren(image);
+    chart.style.height = "auto";
+    images.push(image);
   });
+  await Promise.all(images.map((image) => image.decode().catch(() => undefined)));
 
   return clone;
 };
 
+interface PlacedSection {
+  canvas: HTMLCanvasElement;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+// Acomoda las secciones en páginas sin partir ninguna: las que caben van en la
+// misma página, y la que es más alta que una página se reduce hasta caber.
+const layoutPages = (
+  canvases: HTMLCanvasElement[],
+  contentWidth: number,
+  contentHeight: number,
+  gap: number,
+) => {
+  const scale = contentWidth / (CAPTURE_WIDTH * CAPTURE_SCALE);
+  const pages: PlacedSection[][] = [[]];
+  let x = 0;
+  let y = 0;
+  let rowHeight = 0;
+
+  for (const canvas of canvases) {
+    const fit = Math.min(scale, contentWidth / canvas.width, contentHeight / canvas.height);
+    const width = canvas.width * fit;
+    const height = canvas.height * fit;
+
+    if (x > 0 && x + width > contentWidth + 1) {
+      x = 0;
+      y += rowHeight + gap;
+      rowHeight = 0;
+    }
+    if (y > 0 && y + height > contentHeight + 1) {
+      pages.push([]);
+      x = 0;
+      y = 0;
+      rowHeight = 0;
+    }
+    pages[pages.length - 1].push({ canvas, x, y, width, height });
+    x += width + gap;
+    rowHeight = Math.max(rowHeight, height);
+  }
+
+  return pages;
+};
+
+/**
+ * Exporta un dashboard a PDF horizontal. Solo salen los bloques marcados con
+ * `data-pdf-page-section`; si no hay ninguno, sale el elemento completo.
+ */
 export const exportDashboardPdf = async ({
   element,
   filename,
   subtitle,
   title,
 }: ExportDashboardPdfOptions) => {
-  const document = new jsPDF({
-    unit: "pt",
-    format: "a4",
-    orientation: "landscape",
-  });
-  const pageWidth = document.internal.pageSize.getWidth();
-  const pageHeight = document.internal.pageSize.getHeight();
+  const pdf = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape" });
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = 32;
-  const headerHeight = 58;
-  const footerHeight = 24;
+  const bandHeight = 40;
+  const contentTop = margin + bandHeight + 12;
   const contentWidth = pageWidth - margin * 2;
-  const contentHeight = pageHeight - margin * 2 - headerHeight - footerHeight;
-  const captureNode = createPdfCaptureNode(element);
+  const contentHeight = pageHeight - margin - 16 - contentTop;
+  const portal = PORTAL_PDF[document.documentElement.dataset.portal === "fia" ? "fia" : "issa"];
+  const captureNode = await createPdfCaptureNode(element);
+  // html2canvas mide la línea base del texto con una imagen en línea; Tailwind
+  // pone las imágenes en bloque y sin esto el texto sale corrido hacia abajo.
+  const baselineFix = document.createElement("style");
+  baselineFix.textContent = "body > div > img { display: inline !important; }";
+  document.head.appendChild(baselineFix);
 
   try {
-    const sectionNodes = captureNode.hasAttribute("data-pdf-sectioned")
-      ? Array.from(
-          captureNode.querySelectorAll<HTMLElement>("[data-pdf-page-section]"),
-        )
-      : [];
+    const marked = Array.from(
+      captureNode.querySelectorAll<HTMLElement>("[data-pdf-page-section]"),
+    );
+    const sections = marked.length > 0 ? marked : [captureNode];
 
-    if (sectionNodes.length > 0) {
-      const sectionCanvases: HTMLCanvasElement[] = [];
-      for (const section of sectionNodes) {
-        section.style.margin = "0";
-        section.style.width = "100%";
-        sectionCanvases.push(
-          await html2canvas(section, {
-            backgroundColor: "#f8fafc",
-            scale: 2,
-            useCORS: true,
-            windowWidth: captureNode.scrollWidth,
-          }),
-        );
-      }
-
-      const totalPages = sectionCanvases.length;
-      sectionCanvases.forEach((sectionCanvas, page) => {
-        if (page > 0) document.addPage();
-
-        document.setFillColor(0, 90, 167);
-        document.roundedRect(margin, margin, contentWidth, 42, 10, 10, "F");
-        document.setTextColor(255, 255, 255);
-        document.setFont("helvetica", "bold");
-        document.setFontSize(15);
-        document.text(title, margin + 16, margin + 18);
-        document.setFont("helvetica", "normal");
-        document.setFontSize(8.5);
-        document.text(
-          subtitle || `Generado el ${format(new Date(), "dd/MM/yyyy HH:mm")}`,
-          margin + 16,
-          margin + 32,
-        );
-
-        document.setTextColor(100, 116, 139);
-        document.setFontSize(8);
-        document.text(
-          `Pagina ${page + 1} de ${totalPages}`,
-          pageWidth - margin,
-          pageHeight - margin + 4,
-          { align: "right" },
-        );
-        document.text("Portal ISSA", margin, pageHeight - margin + 4);
-
-        const scale = Math.min(
-          contentWidth / sectionCanvas.width,
-          contentHeight / sectionCanvas.height,
-        );
-        const imageWidth = sectionCanvas.width * scale;
-        const imageHeight = sectionCanvas.height * scale;
-        const imageX = margin + (contentWidth - imageWidth) / 2;
-
-        document.addImage(
-          sectionCanvas.toDataURL("image/png"),
-          "PNG",
-          imageX,
-          margin + headerHeight,
-          imageWidth,
-          imageHeight,
-        );
+    const canvases: HTMLCanvasElement[] = [];
+    for (const section of sections) {
+      section.style.margin = "0";
+      const canvas = await html2canvas(section, {
+        backgroundColor: PAGE_BACKGROUND,
+        scale: CAPTURE_SCALE,
+        useCORS: true,
+        windowWidth: CAPTURE_WIDTH,
+        // La aplicación en pantalla no se captura: copiarla por cada sección
+        // multiplicaba el tiempo de generación.
+        ignoreElements: (node) => node.id === "root",
       });
-
-      document.save(
-        `${getSafeFilename(filename) || "dashboard"}-${format(new Date(), "yyyy-MM-dd")}.pdf`,
-      );
-      return;
+      if (canvas.width > 0 && canvas.height > 0) canvases.push(canvas);
     }
 
-    const canvas = await html2canvas(captureNode, {
-      backgroundColor: "#f8fafc",
-      scale: 2,
-      useCORS: true,
-      windowWidth: captureNode.scrollWidth,
-    });
+    const pages = layoutPages(canvases, contentWidth, contentHeight, 10);
 
-    const imgWidth = contentWidth;
-    const pageCanvasHeight = Math.floor((contentHeight * canvas.width) / imgWidth);
-    const breakPoints = Array.from(
-      captureNode.querySelectorAll<HTMLElement>("[data-pdf-page-break-before]"),
-    )
-      .map((node) =>
-        Math.max(
-          0,
-          Math.floor(
-            ((node.getBoundingClientRect().top -
-              captureNode.getBoundingClientRect().top) *
-              canvas.height) /
-              captureNode.scrollHeight,
-          ),
-        ),
-      )
-      .filter((point) => point > 0 && point < canvas.height)
-      .sort((a, b) => a - b);
-    const slices: { y: number; height: number }[] = [];
-    let currentY = 0;
+    pages.forEach((placed, page) => {
+      if (page > 0) pdf.addPage();
 
-    for (const breakPoint of breakPoints) {
-      let remaining = breakPoint - currentY;
-      while (remaining > pageCanvasHeight) {
-        slices.push({ y: currentY, height: pageCanvasHeight });
-        currentY += pageCanvasHeight;
-        remaining -= pageCanvasHeight;
-      }
-      if (remaining > 0) {
-        slices.push({ y: currentY, height: remaining });
-      }
-      currentY = breakPoint;
-    }
-
-    while (currentY < canvas.height) {
-      const height = Math.min(pageCanvasHeight, canvas.height - currentY);
-      slices.push({ y: currentY, height });
-      currentY += height;
-    }
-
-    const totalPages = Math.max(1, slices.length);
-
-    const drawHeader = (pageNumber: number) => {
-      document.setFillColor(0, 90, 167);
-      document.roundedRect(margin, margin, contentWidth, 42, 10, 10, "F");
-      document.setTextColor(255, 255, 255);
-      document.setFont("helvetica", "bold");
-      document.setFontSize(15);
-      document.text(title, margin + 16, margin + 18);
-      document.setFont("helvetica", "normal");
-      document.setFontSize(8.5);
-      document.text(
+      pdf.setFillColor(portal.color[0], portal.color[1], portal.color[2]);
+      pdf.roundedRect(margin, margin, contentWidth, bandHeight, 3, 3, "F");
+      pdf.setTextColor(255, 255, 255);
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(14);
+      pdf.text(title, margin + 14, margin + 17);
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(8.5);
+      pdf.text(
         subtitle || `Generado el ${format(new Date(), "dd/MM/yyyy HH:mm")}`,
-        margin + 16,
-        margin + 32,
+        margin + 14,
+        margin + 30,
       );
 
-      document.setTextColor(100, 116, 139);
-      document.setFontSize(8);
-      document.text(
-        `Pagina ${pageNumber} de ${totalPages}`,
-        pageWidth - margin,
-        pageHeight - margin + 4,
-        { align: "right" },
-      );
-      document.text("Portal ISSA", margin, pageHeight - margin + 4);
-    };
-
-    slices.forEach((slice, page) => {
-      if (page > 0) document.addPage();
-
-      const pageCanvas = window.document.createElement("canvas");
-      pageCanvas.width = canvas.width;
-      pageCanvas.height = slice.height;
-      const context = pageCanvas.getContext("2d");
-
-      if (!context) {
-        throw new Error("No se pudo preparar el PDF del dashboard");
+      for (const { canvas, x, y, width, height } of placed) {
+        pdf.addImage(
+          canvas.toDataURL("image/png"),
+          "PNG",
+          margin + x,
+          contentTop + y,
+          width,
+          height,
+          undefined,
+          "FAST",
+        );
       }
 
-      context.drawImage(
-        canvas,
-        0,
-        slice.y,
-        canvas.width,
-        slice.height,
-        0,
-        0,
-        canvas.width,
-        slice.height,
-      );
-
-      drawHeader(page + 1);
-      document.addImage(
-        pageCanvas.toDataURL("image/png"),
-        "PNG",
-        margin,
-        margin + headerHeight,
-        imgWidth,
-        (slice.height * imgWidth) / canvas.width,
-      );
+      pdf.setTextColor(79, 92, 105);
+      pdf.setFontSize(8);
+      pdf.text(portal.name, margin, pageHeight - margin + 8);
+      pdf.text(`Página ${page + 1} de ${pages.length}`, pageWidth - margin, pageHeight - margin + 8, {
+        align: "right",
+      });
     });
 
-    document.save(
+    pdf.save(
       `${getSafeFilename(filename) || "dashboard"}-${format(new Date(), "yyyy-MM-dd")}.pdf`,
     );
   } finally {
     captureNode.remove();
+    baselineFix.remove();
   }
 };

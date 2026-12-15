@@ -1,7 +1,9 @@
 import { useMemo } from "react";
-import { Users } from "lucide-react";
 import { Venta } from "../../types/models";
 import { formatCurrency } from "../../utils/format";
+import { Section } from "../ui/Section";
+import { cn } from "../ui/cn";
+import { tableStyles } from "../ui/styles";
 
 interface VendorDetailSummaryProps {
   data: Venta[];
@@ -49,78 +51,48 @@ export const VendorDetailSummary = ({ data }: VendorDetailSummaryProps) => {
 
   if (rows.length === 0) return null;
 
-  return (
-    <div
-      className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden"
-      data-pdf-page-break-before
-      data-pdf-page-section
-    >
-      <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50 flex items-center gap-2">
-        <Users size={18} className="text-primary" />
-        <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wide">
-          Resumen Detallado por Vendedor
-        </h3>
-      </div>
+  const th = cn(tableStyles.th, "text-right");
+  const td = cn(tableStyles.td, tableStyles.num, "whitespace-nowrap");
+  const tf = cn(tableStyles.tfoot, tableStyles.num, "whitespace-nowrap");
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+  return (
+    <Section title="Ventas por vendedor" bodyClassName="p-0" data-pdf-page-section>
+      <div className={tableStyles.wrapper}>
+        <table className={cn(tableStyles.table, "min-w-[680px]")}>
           <thead>
-            <tr className="bg-slate-50 text-slate-500 text-[10px] uppercase font-bold tracking-wider border-b border-slate-100">
-              <th className="px-6 py-3 text-left">Vendedor</th>
-              <th className="px-4 py-3 text-center">Total Pólizas</th>
-              <th className="px-4 py-3 text-center">Pólizas (L)</th>
-              <th className="px-4 py-3 text-right">Prima Neta (L)</th>
-              <th className="px-4 py-3 text-center">Pólizas ($)</th>
-              <th className="px-4 py-3 text-right">Prima Neta ($)</th>
+            <tr>
+              <th className={tableStyles.th}>Vendedor</th>
+              <th className={th}>Total pólizas</th>
+              <th className={th}>Pólizas (L)</th>
+              <th className={th}>Prima neta (L)</th>
+              <th className={th}>Pólizas ($)</th>
+              <th className={th}>Prima neta ($)</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-50">
+          <tbody>
             {rows.map((row) => (
-              <tr
-                key={row.vendedor}
-                className="hover:bg-slate-50/80 transition-colors text-slate-600"
-              >
-                <td className="px-6 py-3 font-medium text-slate-800">
-                  {row.vendedor}
-                </td>
-                <td className="px-4 py-3 text-center font-mono text-slate-500">
-                  {row.totalVentas}
-                </td>
-                <td className="px-4 py-3 text-center font-mono text-slate-500">
-                  {row.polizasL}
-                </td>
-                <td className="px-4 py-3 text-right font-mono text-slate-700">
-                  {formatCurrency(row.primaL, "L")}
-                </td>
-                <td className="px-4 py-3 text-center font-mono text-slate-500">
-                  {row.polizasD}
-                </td>
-                <td className="px-4 py-3 text-right font-mono text-slate-700">
-                  {formatCurrency(row.primaD, "$")}
-                </td>
+              <tr key={row.vendedor} className={tableStyles.row}>
+                <td className={cn(tableStyles.td, "text-slate-900")}>{row.vendedor}</td>
+                <td className={td}>{row.totalVentas}</td>
+                <td className={td}>{row.polizasL}</td>
+                <td className={td}>{formatCurrency(row.primaL, "L")}</td>
+                <td className={td}>{row.polizasD}</td>
+                <td className={td}>{formatCurrency(row.primaD, "$")}</td>
               </tr>
             ))}
-            <tr className="bg-slate-50 font-bold text-slate-900 border-t-2 border-slate-200">
-              <td className="px-6 py-3">Gran Total</td>
-              <td className="px-4 py-3 text-center font-mono">
-                {totals.totalVentas}
-              </td>
-              <td className="px-4 py-3 text-center font-mono">
-                {totals.polizasL}
-              </td>
-              <td className="px-4 py-3 text-right font-mono">
-                {formatCurrency(totals.primaL, "L")}
-              </td>
-              <td className="px-4 py-3 text-center font-mono">
-                {totals.polizasD}
-              </td>
-              <td className="px-4 py-3 text-right font-mono">
-                {formatCurrency(totals.primaD, "$")}
-              </td>
-            </tr>
           </tbody>
+          <tfoot>
+            <tr>
+              <td className={tableStyles.tfoot}>Total</td>
+              <td className={tf}>{totals.totalVentas}</td>
+              <td className={tf}>{totals.polizasL}</td>
+              <td className={tf}>{formatCurrency(totals.primaL, "L")}</td>
+              <td className={tf}>{totals.polizasD}</td>
+              <td className={tf}>{formatCurrency(totals.primaD, "$")}</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
-    </div>
+    </Section>
   );
 };

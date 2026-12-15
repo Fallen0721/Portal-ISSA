@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, ChevronLeft } from "lucide-react";
+import { ChevronRight, ChevronLeft } from "lucide-react";
 import { addMonths, endOfDay, endOfMonth, isSameMonth, isSameYear, startOfMonth, subMonths } from "date-fns";
 import {
   CompensationService,
@@ -14,6 +14,10 @@ import {
 } from "../../services/compensation.service";
 import { Venta } from "../../types/models";
 import { formatCurrency, formatNumber } from "../../utils/format";
+import { Section } from "../ui/Section";
+import { EmptyNotice } from "../ui/EmptyNotice";
+import { cn } from "../ui/cn";
+import { buttonStyles, tableStyles } from "../ui/styles";
 
 interface CompensationSummaryProps {
   allVentas: Venta[];
@@ -74,7 +78,6 @@ const ProgressCard = ({
   remainingLabel,
   creditedLabel,
   progress,
-  progressTone,
 }: {
   title: string;
   currentValue: string;
@@ -84,49 +87,29 @@ const ProgressCard = ({
   remainingLabel: string;
   creditedLabel: string;
   progress: number;
-  progressTone: "blue" | "orange";
-}) => {
-  const progressClass =
-    progressTone === "blue"
-      ? "from-primary to-primary-dark"
-      : "from-accent to-accent-dark";
-
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
-      <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-            {title}
-          </p>
-          <h4 className="mt-2 text-3xl font-bold text-slate-900">
-            {currentValue}
-          </h4>
-          <p className="mt-1 text-sm text-slate-500">{currentValueLabel}</p>
-        </div>
-        <div className="rounded-xl bg-white px-4 py-3 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-            Bono acreditable
-          </p>
-          <p className="mt-1 text-xl font-bold text-slate-900">{creditedLabel}</p>
-        </div>
+}) => (
+  <div className="bg-white p-4">
+    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+      <div>
+        <p className="text-[12px] leading-4 tracking-[0.32px] text-slate-600">{title}</p>
+        <p className="mt-1 text-[20px] leading-7 text-slate-900 tabular-nums">{currentValue}</p>
+        <p className="text-[12px] leading-4 tracking-[0.32px] text-slate-500">{currentValueLabel}</p>
       </div>
-
-      <div className="mt-5">
-        <div className="mb-2 flex items-center justify-between text-xs font-medium uppercase tracking-[0.16em] text-slate-500">
-          <span>{currentTierLabel}</span>
-          <span>{nextTierLabel}</span>
-        </div>
-        <div className="h-3 overflow-hidden rounded-full bg-slate-200">
-          <div
-            className={`h-full rounded-full bg-gradient-to-r ${progressClass} transition-all duration-500`}
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-        <p className="mt-3 text-sm text-slate-600">{remainingLabel}</p>
+      <div>
+        <p className="text-[12px] leading-4 tracking-[0.32px] text-slate-600">Bono acreditable</p>
+        <p className="mt-1 text-[20px] leading-7 text-slate-900 tabular-nums">{creditedLabel}</p>
       </div>
     </div>
-  );
-};
+    <div aria-hidden className="mt-3 h-1.5 bg-slate-200">
+      <div className="h-1.5 bg-primary-600" style={{ width: `${progress}%` }} />
+    </div>
+    <div className="mt-1.5 flex flex-wrap justify-between gap-x-4 text-[12px] leading-4 text-slate-600">
+      <span>{currentTierLabel}</span>
+      <span>{nextTierLabel}</span>
+    </div>
+    <p className="mt-2 text-[13px] leading-5 text-slate-700">{remainingLabel}</p>
+  </div>
+);
 
 const VendorCompensationProgress = ({
   vendor,
@@ -157,7 +140,7 @@ const VendorCompensationProgress = ({
     : 0;
 
   return (
-    <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+    <div className="grid grid-cols-1 gap-px overflow-hidden rounded border border-slate-200 bg-slate-200 xl:grid-cols-2">
       <ProgressCard
         title="Meta USD"
         currentValue={formatCurrency(vendor.usdBase, "$")}
@@ -179,7 +162,6 @@ const VendorCompensationProgress = ({
         }
         creditedLabel={formatCurrency(vendor.usdBonus, "$")}
         progress={usdProgress}
-        progressTone="blue"
       />
 
       <ProgressCard
@@ -203,7 +185,6 @@ const VendorCompensationProgress = ({
         }
         creditedLabel={formatCurrency(vendor.lempiraBonus, "L")}
         progress={lempiraProgress}
-        progressTone="orange"
       />
     </div>
   );
@@ -234,38 +215,29 @@ export const CompensationSummary = ({
 
   const MonthNav = (
     <div className="flex items-center gap-1" data-pdf-exclude>
-      <button
-        onClick={prevMonth}
-        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
-        title="Mes anterior"
-      >
+      <button type="button" onClick={prevMonth} className={buttonStyles.icon} aria-label="Mes anterior">
         <ChevronLeft size={16} />
       </button>
-      <span className="min-w-[130px] text-center text-sm font-semibold capitalize text-slate-700">
+      <span className="min-w-[128px] text-center text-[13px] font-medium text-slate-800">
         {formatMonthLabel(selectedMonth)}
       </span>
       <button
+        type="button"
         onClick={nextMonth}
         disabled={isCurrentMonth}
-        className="rounded-lg p-1.5 transition-colors disabled:cursor-not-allowed disabled:text-slate-200 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-        title="Mes siguiente"
+        className={buttonStyles.icon}
+        aria-label="Mes siguiente"
       >
         <ChevronRight size={16} />
       </button>
     </div>
   );
 
-  const topPerformerUserId =
-    snapshot.vendors.length > 0
-      ? [...snapshot.vendors].sort(
-          (a, b) => b.usdBase + b.lempiraProduction - (a.usdBase + a.lempiraProduction),
-        )[0]?.ownerUserId
-      : null;
   if (snapshot.vendors.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">
-        No hay ventas elegibles para calcular compensación en el periodo.
-      </div>
+      <Section title="Compensación estimada" actions={MonthNav} data-pdf-page-section>
+        <EmptyNotice compact title="Sin ventas elegibles para compensación en este mes" />
+      </Section>
     );
   }
 
@@ -273,97 +245,76 @@ export const CompensationSummary = ({
     const vendor = snapshot.vendors[0] ?? snapshot.totals;
 
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="mb-5 flex items-center justify-between gap-4">
-          <div>
-            <h3 className="text-lg font-bold text-slate-800">
-              Tu compensación estimada
-            </h3>
-            <p className="text-sm text-slate-500 capitalize">
-              {formatMonthLabel(selectedMonth)} — {vendor.vendedor}
-            </p>
-          </div>
-          {MonthNav}
-        </div>
-
+      <Section
+        title="Tu compensación estimada"
+        description={`${formatMonthLabel(selectedMonth)} · ${vendor.vendedor}`}
+        actions={MonthNav}
+        data-pdf-page-section
+      >
         <VendorCompensationProgress vendor={vendor} />
-      </div>
+      </Section>
     );
   }
 
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="border-b border-slate-100 px-6 py-4 flex items-center justify-between gap-4">
-        <div>
-          <h3 className="text-lg font-bold text-slate-800">
-            Compensación por vendedor
-          </h3>
-          <p className="text-sm text-slate-500">
-            Vista comparativa del bono estimado en USD y lempiras.
-          </p>
-        </div>
-        {MonthNav}
-      </div>
+  const th = cn(tableStyles.th, "text-right");
+  const td = cn(tableStyles.td, tableStyles.num, "whitespace-nowrap");
+  const tf = cn(tableStyles.tfoot, tableStyles.num, "whitespace-nowrap");
 
-      <div className="overflow-x-auto">
-        <table className="w-full">
-          <thead className="bg-slate-50 text-[11px] uppercase tracking-[0.16em] text-slate-500">
+  return (
+    <Section
+      title="Compensación por vendedor"
+      description={`Bono estimado de ${formatMonthLabel(selectedMonth)}, en dólares y lempiras.`}
+      actions={MonthNav}
+      bodyClassName="p-0"
+      data-pdf-page-section
+    >
+      <div className={tableStyles.wrapper}>
+        <table className={cn(tableStyles.table, "min-w-[760px]")}>
+          <thead>
             <tr>
-              <th className="px-4 py-3 text-left">Vendedor</th>
-              <th className="px-4 py-3 text-center">Ventas USD</th>
-              <th className="px-4 py-3 text-right">Base USD</th>
-              <th className="px-4 py-3 text-right">Bonificación USD</th>
-              <th className="px-4 py-3 text-right">Producción L</th>
-              <th className="px-4 py-3 text-right">% Escala L</th>
-              <th className="px-4 py-3 text-right">Bonificación L</th>
+              <th className={tableStyles.th}>Vendedor</th>
+              <th className={th}>Ventas USD</th>
+              <th className={th}>Base USD</th>
+              <th className={th}>Bonificación USD</th>
+              <th className={th}>Producción L</th>
+              <th className={th}>% Escala L</th>
+              <th className={th}>Bonificación L</th>
             </tr>
           </thead>
           <tbody>
-            {snapshot.vendors.map((vendor, idx) => {
-              const isTop = vendor.ownerUserId === topPerformerUserId;
+            {snapshot.vendors.map((vendor) => {
               const isExpanded = expandedVendor === vendor.ownerUserId;
+              const toggle = () => setExpandedVendor(isExpanded ? null : vendor.ownerUserId);
               return (
                 <React.Fragment key={vendor.ownerUserId}>
-                  <tr
-                    onClick={() =>
-                      setExpandedVendor(isExpanded ? null : vendor.ownerUserId)
-                    }
-                    className={`border-b border-slate-100 text-sm text-slate-600 cursor-pointer transition-colors last:border-none ${
-                      idx % 2 === 1 ? "bg-slate-50/50" : ""
-                    } ${isTop ? "border-l-4 border-l-accent" : ""} hover:bg-blue-50/50`}
-                  >
-                    <td className="px-4 py-3 font-medium text-slate-800">
-                      <span className="inline-flex items-center gap-1.5">
-                        {isExpanded ? (
-                          <ChevronDown size={14} className="text-slate-400" />
-                        ) : (
-                          <ChevronRight size={14} className="text-slate-400" />
-                        )}
+                  <tr onClick={toggle} className={cn(tableStyles.row, "cursor-pointer")}>
+                    <td className={tableStyles.td}>
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggle();
+                        }}
+                        className="inline-flex items-center gap-1.5 text-left text-slate-900"
+                      >
+                        <ChevronRight
+                          size={14}
+                          className={cn("text-slate-500 transition-transform", isExpanded && "rotate-90")}
+                        />
                         {vendor.vendedor}
-                      </span>
+                      </button>
                     </td>
-                    <td className="px-4 py-3 text-center">
-                      {vendor.usdEligibleSales}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {formatCurrency(vendor.usdBase, "$")}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {formatCurrency(vendor.usdBonus, "$")}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {formatCurrency(vendor.lempiraProduction, "L")}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {formatPercent(vendor.lempiraRate)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {formatCurrency(vendor.lempiraBonus, "L")}
-                    </td>
+                    <td className={td}>{vendor.usdEligibleSales}</td>
+                    <td className={td}>{formatCurrency(vendor.usdBase, "$")}</td>
+                    <td className={td}>{formatCurrency(vendor.usdBonus, "$")}</td>
+                    <td className={td}>{formatCurrency(vendor.lempiraProduction, "L")}</td>
+                    <td className={td}>{formatPercent(vendor.lempiraRate)}</td>
+                    <td className={td}>{formatCurrency(vendor.lempiraBonus, "L")}</td>
                   </tr>
                   {isExpanded && (
                     <tr>
-                      <td colSpan={7} className="bg-slate-50/80 px-6 py-4">
+                      <td colSpan={7} className="border-b border-slate-200 bg-slate-50 p-4">
                         <VendorCompensationProgress vendor={vendor} />
                       </td>
                     </tr>
@@ -372,31 +323,19 @@ export const CompensationSummary = ({
               );
             })}
           </tbody>
-          <tfoot className="border-t-2 border-slate-100 bg-slate-50 text-sm font-semibold text-slate-800">
+          <tfoot>
             <tr>
-              <td className="px-4 py-3">TOTAL</td>
-              <td className="px-4 py-3 text-center">
-                {snapshot.totals.usdEligibleSales}
-              </td>
-              <td className="px-4 py-3 text-right">
-                {formatCurrency(snapshot.totals.usdBase, "$")}
-              </td>
-              <td className="px-4 py-3 text-right">
-                {formatCurrency(snapshot.totals.usdBonus, "$")}
-              </td>
-              <td className="px-4 py-3 text-right">
-                {formatCurrency(snapshot.totals.lempiraProduction, "L")}
-              </td>
-              <td className="px-4 py-3 text-right">
-                {formatPercent(snapshot.totals.lempiraRate)}
-              </td>
-              <td className="px-4 py-3 text-right">
-                {formatCurrency(snapshot.totals.lempiraBonus, "L")}
-              </td>
+              <td className={tableStyles.tfoot}>Total</td>
+              <td className={tf}>{snapshot.totals.usdEligibleSales}</td>
+              <td className={tf}>{formatCurrency(snapshot.totals.usdBase, "$")}</td>
+              <td className={tf}>{formatCurrency(snapshot.totals.usdBonus, "$")}</td>
+              <td className={tf}>{formatCurrency(snapshot.totals.lempiraProduction, "L")}</td>
+              <td className={tf}>{formatPercent(snapshot.totals.lempiraRate)}</td>
+              <td className={tf}>{formatCurrency(snapshot.totals.lempiraBonus, "L")}</td>
             </tr>
           </tfoot>
         </table>
       </div>
-    </div>
+    </Section>
   );
 };
