@@ -47,7 +47,7 @@ export const BarList = ({
 
   const row = (item: BarListItem, muted = false) => (
     <li key={item.label} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1">
-      <span className="truncate text-[13px] leading-[18px] text-slate-800" title={item.label}>
+      <span className="text-[13px] leading-[18px] text-slate-800 [overflow-wrap:anywhere]">
         {item.label}
       </span>
       <span className="text-right text-[13px] leading-[18px] text-slate-900 tabular-nums">
