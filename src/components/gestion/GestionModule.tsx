@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Calendar, ChevronDown, Filter, Plus } from "lucide-react";
-import { clsx } from "clsx";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Plus } from "lucide-react";
 import {
   CurrencyCode,
   Gestion,
@@ -14,6 +13,11 @@ import { GestionTable } from "../tables/GestionTable";
 import { GestionFormDrawer } from "../forms/GestionFormDrawer";
 import { GestionDetailDrawer } from "../drawers/GestionDetailDrawer";
 import { ConfirmDialog } from "../forms/ConfirmDialog";
+import { DateFilter, MONEDA_OPTIONS, SearchFilter, SelectFilter } from "../filters/fields";
+import { StatusFilter } from "../filters/StatusFilter";
+import { FilterBar } from "../ui/FilterBar";
+import { PageHeader } from "../ui/PageHeader";
+import { buttonStyles } from "../ui/styles";
 import { useAuth } from "../../hooks/useAuth";
 import { toDateKey } from "../../utils/dates";
 import { matchesProducto, productosDe } from "../../utils/commercialWorkflow";
@@ -40,101 +44,6 @@ const getStored = <T,>(key: string, fallback: T): T => {
   } catch {
     return fallback;
   }
-};
-
-const StatusDropdown = ({
-  statuses,
-  selected,
-  onChange,
-}: {
-  statuses: StatusGestion[];
-  selected: string[];
-  onChange: (v: string[]) => void;
-}) => {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [open]);
-
-  const groups = useMemo(() => {
-    const map = new Map<string, StatusGestion[]>();
-    for (const s of statuses) {
-      const key = s.etapa ?? "Sin etapa";
-      if (!map.has(key)) map.set(key, []);
-      map.get(key)!.push(s);
-    }
-    return Array.from(map.entries());
-  }, [statuses]);
-
-  const toggle = (s: string) =>
-    onChange(
-      selected.includes(s) ? selected.filter((x) => x !== s) : [...selected, s],
-    );
-
-  const label = selected.length === 0 ? "Todos los status" : `${selected.length} status`;
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={clsx(
-          "flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-all",
-          selected.length > 0
-            ? "border-primary bg-primary/5 text-primary"
-            : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50",
-        )}
-      >
-        <Filter size={14} />
-        <span>{label}</span>
-        <ChevronDown size={14} className={clsx("transition-transform", open && "rotate-180")} />
-      </button>
-
-      {open && (
-        <div className="absolute left-0 top-full z-20 mt-1 max-h-80 w-64 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg">
-          <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
-            <span className="text-xs font-semibold text-slate-500">Filtrar por status</span>
-            {selected.length > 0 && (
-              <button type="button" onClick={() => onChange([])} className="text-xs text-primary hover:underline">
-                Limpiar
-              </button>
-            )}
-          </div>
-          {groups.length === 0 ? (
-            <div className="px-3 py-4 text-center text-xs text-slate-400">
-              No hay status configurados.
-            </div>
-          ) : (
-            groups.map(([etapa, items]) => (
-              <div key={etapa} className="py-1">
-                <div className="px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                  {etapa}
-                </div>
-                {items.map((s) => (
-                  <label key={s.id} className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 hover:bg-slate-50">
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(s.nombre)}
-                      onChange={() => toggle(s.nombre)}
-                      className="h-3.5 w-3.5 rounded border-slate-300 accent-primary"
-                    />
-                    <span className="text-sm text-slate-700">{s.nombre}</span>
-                  </label>
-                ))}
-              </div>
-            ))
-          )}
-        </div>
-      )}
-    </div>
-  );
 };
 
 export const GestionModule = ({
@@ -286,110 +195,78 @@ export const GestionModule = ({
     setEditTarget(undefined);
   };
 
-  const selectClass =
-    "w-full min-w-0 truncate rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 outline-none transition-all hover:border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/20 sm:w-auto sm:max-w-[16rem]";
+  const canReset =
+    Boolean(search || dateFrom || dateTo) ||
+    statusFilter.length > 0 ||
+    [vendedorFilter, companiaFilter, monedaFilter, productoFilter].some((value) => value !== "all");
+
+  const resetFilters = () => {
+    setSearch("");
+    setDateFrom("");
+    setDateTo("");
+    setStatusFilter([]);
+    setVendedorFilter("all");
+    setCompaniaFilter("all");
+    setMonedaFilter("all");
+    setProductoFilter("all");
+  };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-          <p className="text-sm text-slate-500">
-            {filtered.length} {filtered.length === 1 ? "registro" : "registros"}
-          </p>
-        </div>
-
-        <div className="flex w-full items-center gap-3 sm:w-auto">
-          <input
-            type="text"
-            placeholder="Buscar asegurado, compañía..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm sm:w-64 sm:flex-none text-slate-800 placeholder-slate-400 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-          />
-          <button
-            onClick={openCreate}
-            className="flex shrink-0 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white shadow-lg shadow-primary/30 hover:bg-primary-dark"
-          >
-            <Plus size={16} />
-            Nueva Gestión
+    <div className="space-y-4">
+      <PageHeader
+        title={title}
+        actions={
+          <button type="button" onClick={openCreate} className={buttonStyles.primary}>
+            <Plus size={15} />
+            Nueva gestión
           </button>
-        </div>
-      </div>
+        }
+      />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 shadow-sm sm:w-auto">
-          <Calendar size={15} className="shrink-0 text-slate-400" />
-          <span className="shrink-0">Desde</span>
-          <input
-            type="date"
-            value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-slate-900 outline-none"
-          />
-        </div>
-        <div className="flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 shadow-sm sm:w-auto">
-          <Calendar size={15} className="shrink-0 text-slate-400" />
-          <span className="shrink-0">Hasta</span>
-          <input
-            type="date"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-            className="min-w-0 flex-1 bg-transparent text-slate-900 outline-none"
-          />
-        </div>
-
-        <StatusDropdown statuses={statuses} selected={statusFilter} onChange={setStatusFilter} />
-
-        <select value={vendedorFilter} onChange={(e) => setVendedorFilter(e.target.value)} className={selectClass}>
-          <option value="all">Todos los vendedores</option>
-          {vendedores.map((v) => (
-            <option key={v} value={v}>{v}</option>
-          ))}
-        </select>
-
-        <select value={companiaFilter} onChange={(e) => setCompaniaFilter(e.target.value)} className={selectClass}>
-          <option value="all">Todas las compañías</option>
-          {companias.map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
-
+      <FilterBar
+        resultLabel={`${filtered.length} ${filtered.length === 1 ? "gestión" : "gestiones"}`}
+        onReset={resetFilters}
+        canReset={canReset}
+      >
+        <SearchFilter value={search} onChange={setSearch} placeholder="Asegurado, póliza, compañía…" />
+        <DateFilter label="Desde" value={dateFrom} onChange={setDateFrom} />
+        <DateFilter label="Hasta" value={dateTo} onChange={setDateTo} />
+        <StatusFilter statuses={statuses} selected={statusFilter} onChange={setStatusFilter} />
+        <SelectFilter
+          label="Vendedor"
+          value={vendedorFilter}
+          onChange={setVendedorFilter}
+          options={vendedores}
+        />
+        <SelectFilter
+          label="Compañía"
+          value={companiaFilter}
+          onChange={setCompaniaFilter}
+          options={companias}
+          allLabel="Todas"
+        />
         {prospectMode && (
-          <select value={productoFilter} onChange={(e) => setProductoFilter(e.target.value)} className={selectClass}>
-            <option value="all">Todos los productos</option>
-            {productos.map((p) => (
-              <option key={p} value={p}>{p}</option>
-            ))}
-          </select>
+          <SelectFilter
+            label="Producto"
+            value={productoFilter}
+            onChange={setProductoFilter}
+            options={productos}
+          />
         )}
-
         {!lineaFia && (
-          <select
+          <SelectFilter
+            label="Moneda"
             value={monedaFilter}
-            onChange={(e) => setMonedaFilter(e.target.value as CurrencyCode | "all")}
-            className={selectClass}
-          >
-            <option value="all">Todas las monedas</option>
-            <option value="L">Lempiras (L)</option>
-            <option value="$">Dólares ($)</option>
-          </select>
+            onChange={(value) => setMonedaFilter(value as CurrencyCode | "all")}
+            options={MONEDA_OPTIONS}
+            allLabel="Todas"
+            className="sm:w-32"
+          />
         )}
-
-        {(dateFrom || dateTo) && (
-          <button
-            type="button"
-            onClick={() => { setDateFrom(""); setDateTo(""); }}
-            className="text-xs text-slate-400 underline hover:text-slate-600"
-          >
-            Limpiar fechas
-          </button>
-        )}
-      </div>
+      </FilterBar>
 
       <GestionTable
         data={filtered}
-        statuses={statuses}
         isLoading={loading}
         onEdit={openEdit}
         onDelete={setDeleteTarget}
@@ -416,14 +293,17 @@ export const GestionModule = ({
         isOpen={!!detailTarget}
         onClose={() => setDetailTarget(null)}
         service={bitacoraService}
+        esFia={Boolean(lineaFia)}
+        isVida={productArea === "vida" || productArea === "fia_vida"}
       />
 
       <ConfirmDialog
         isOpen={!!deleteTarget}
-        title="Eliminar registro"
+        title="Eliminar gestión"
         message="¿Seguro que deseas eliminar esta gestión? Esta acción no se puede deshacer."
         onConfirm={handleDelete}
         onClose={() => setDeleteTarget(null)}
+        confirmText="Eliminar"
         isDestructive
       />
     </div>

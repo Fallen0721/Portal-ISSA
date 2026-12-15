@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { clsx } from "clsx";
-import { ChevronDown, Download, Filter } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import { exportVentasToExcel } from "../utils/exportExcel";
 import { VentasService } from "../services/ventas.service";
 import {
@@ -11,8 +10,11 @@ import {
   VentaMutationInput,
 } from "../types/models";
 import { VentasTable } from "../components/tables/VentasTable";
-import { TableToolbar } from "../components/tables/TableToolbar";
-import { GlobalFilters } from "../components/filters/GlobalFilters";
+import { FilterBar } from "../components/ui/FilterBar";
+import { PageHeader } from "../components/ui/PageHeader";
+import { buttonStyles } from "../components/ui/styles";
+import { DateFilter, MONEDA_OPTIONS, SearchFilter, SelectFilter } from "../components/filters/fields";
+import { StatusFilter } from "../components/filters/StatusFilter";
 import { useGlobalFilters } from "../components/filters/useGlobalFilters";
 import { VentaFormDrawer } from "../components/forms/VentaFormDrawer";
 import { SaleDetailDrawer } from "../components/drawers/SaleDetailDrawer";
@@ -31,125 +33,10 @@ function getStored<T>(key: string, fallback: T): T {
   }
 }
 
-const StatusMultiSelect = ({
-  options,
-  selected,
-  onChange,
-}: {
-  options: StatusGestion[];
-  selected: string[];
-  onChange: (v: string[]) => void;
-}) => {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node))
-        setOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [open]);
-
-  const toggle = (nombre: string) =>
-    onChange(
-      selected.includes(nombre)
-        ? selected.filter((s) => s !== nombre)
-        : [...selected, nombre],
-    );
-
-  const statusGroups = useMemo(() => {
-    const groups = new Map<string, StatusGestion[]>();
-    for (const status of options) {
-      const etapa = status.etapa || "Sin etapa";
-      groups.set(etapa, [...(groups.get(etapa) ?? []), status]);
-    }
-    return Array.from(groups.entries());
-  }, [options]);
-
-  const label =
-    selected.length === 0
-      ? "Todos los status"
-      : `${selected.length} etapa${selected.length !== 1 ? "s" : ""}`;
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={clsx(
-          "flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-all",
-          selected.length > 0
-            ? "border-primary bg-primary/5 text-primary"
-            : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50",
-        )}
-      >
-        <Filter size={14} />
-        <span>{label}</span>
-        <ChevronDown
-          size={14}
-          className={clsx("transition-transform", open && "rotate-180")}
-        />
-      </button>
-
-      {open && (
-        <div className="absolute left-0 top-full z-20 mt-1 w-64 rounded-xl border border-slate-200 bg-white shadow-lg">
-          <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
-            <span className="text-xs font-semibold text-slate-500">
-              Filtrar por status
-            </span>
-            {selected.length > 0 && (
-              <button
-                type="button"
-                onClick={() => onChange([])}
-                className="text-xs text-primary hover:underline"
-              >
-                Limpiar
-              </button>
-            )}
-          </div>
-
-          <div className="max-h-72 overflow-y-auto py-1">
-            {statusGroups.length === 0 ? (
-              <div className="px-3 py-4 text-sm text-slate-400">
-                No hay status disponibles
-              </div>
-            ) : statusGroups.map(([groupLabel, items]) =>
-              items.length === 0 ? null : (
-                <div key={groupLabel}>
-                  <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {groupLabel}
-                  </div>
-                  {items.map((s) => (
-                    <label
-                      key={s.id}
-                      className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 hover:bg-slate-50"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(s.nombre)}
-                        onChange={() => toggle(s.nombre)}
-                        className="h-3.5 w-3.5 rounded border-slate-300 accent-primary"
-                      />
-                      <span className="text-sm text-slate-700">{s.nombre}</span>
-                    </label>
-                  ))}
-                </div>
-              ),
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
 export const VentasPage = () => {
   const [data, setData] = useState<Venta[]>([]);
   const [loading, setLoading] = useState(true);
-  const { search, dateRange } = useGlobalFilters();
+  const { search, dateRange, setSearch, setDateRange, reset } = useGlobalFilters();
   const { toast } = useToast();
   const { user, permissions } = useAuth();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -326,118 +213,106 @@ export const VentasPage = () => {
     }
   };
 
-  return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      <div className="flex flex-col gap-4">
-        <h2 className="text-2xl font-bold text-slate-800">
-          Gestión Comercial y Ventas
-        </h2>
-        <GlobalFilters
-          searchPlaceholder="Buscar por asegurado, póliza, producto, compañía o vendedor..."
-          secondaryValue={currencyFilter}
-          onSecondaryChange={(value) =>
-            setCurrencyFilter(value as CurrencyCode | "all")
-          }
-          secondaryOptions={[
-            { value: "all", label: "Todas las monedas" },
-            { value: "L", label: "Lempiras" },
-            { value: "$", label: "Dólares" },
-          ]}
-          statusSlot={
-            <StatusMultiSelect
-              options={statusOptions}
-              selected={selectedStatuses}
-              onChange={setSelectedStatuses}
-            />
-          }
-          extraRow={
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="text-sm font-medium text-slate-500">
-                  Producto:
-                </span>
-                <select
-                  value={productoFilter}
-                  onChange={(e) => setProductoFilter(e.target.value)}
-                  className="min-w-0 max-w-[16rem] truncate rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
-                >
-                  <option value="all">Todos</option>
-                  {productos.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {user?.role === "gerente_comercial" && vendedores.length > 0 && (
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="text-sm font-medium text-slate-500">
-                    Vendedor:
-                  </span>
-                  <select
-                    value={vendedorFilter}
-                    onChange={(e) => setVendedorFilter(e.target.value)}
-                    className="min-w-0 max-w-[16rem] truncate rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
-                  >
-                    <option value="all">Todos</option>
-                    {vendedores.map((v) => (
-                      <option key={v} value={v}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </div>
-          }
-        />
-      </div>
+  const openForm = (item?: Venta, conCotizacion = false) => {
+    setEditingItem(item);
+    setAutoNewCotizacion(conCotizacion);
+    setIsDrawerOpen(true);
+  };
 
-      <TableToolbar
-        title={`Gestiones registradas (${displayData.length})`}
-        onCreated={
-          permissions?.ventas.create
-            ? () => {
-                setEditingItem(undefined);
-                setAutoNewCotizacion(false);
-                setIsDrawerOpen(true);
-              }
-            : undefined
+  const showVendedorFilter = user?.role === "gerente_comercial" && vendedores.length > 0;
+  const canReset =
+    Boolean(search || dateRange.from || dateRange.to) ||
+    selectedStatuses.length > 0 ||
+    [currencyFilter, productoFilter, vendedorFilter].some((value) => value !== "all");
+
+  const resetFilters = () => {
+    reset();
+    setSelectedStatuses([]);
+    setCurrencyFilter("all");
+    setProductoFilter("all");
+    setVendedorFilter("all");
+  };
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title="Gestión Comercial"
+        actions={
+          <>
+            {permissions?.ventas.view && (
+              <button
+                type="button"
+                onClick={() => exportVentasToExcel(displayData)}
+                className={buttonStyles.secondary}
+              >
+                <Download size={15} />
+                Exportar Excel
+              </button>
+            )}
+            {permissions?.ventas.create && (
+              <button type="button" onClick={() => openForm()} className={buttonStyles.primary}>
+                <Plus size={15} />
+                Nueva gestión
+              </button>
+            )}
+          </>
         }
-        actionLabel="Nueva Gestión"
+      />
+
+      <FilterBar
+        resultLabel={`${displayData.length} ${displayData.length === 1 ? "gestión" : "gestiones"}`}
+        onReset={resetFilters}
+        canReset={canReset}
       >
-        {permissions?.ventas.view && (
-          <button
-            onClick={() => exportVentasToExcel(displayData)}
-            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors"
-          >
-            <Download size={16} />
-            Exportar Excel
-          </button>
+        <SearchFilter
+          value={search}
+          onChange={setSearch}
+          placeholder="Asegurado, póliza, compañía…"
+        />
+        <DateFilter
+          label="Desde"
+          value={dateRange.from ?? ""}
+          onChange={(value) => setDateRange({ ...dateRange, from: value || null })}
+        />
+        <DateFilter
+          label="Hasta"
+          value={dateRange.to ?? ""}
+          onChange={(value) => setDateRange({ ...dateRange, to: value || null })}
+        />
+        <StatusFilter
+          statuses={statusOptions}
+          selected={selectedStatuses}
+          onChange={setSelectedStatuses}
+        />
+        <SelectFilter
+          label="Producto"
+          value={productoFilter}
+          onChange={setProductoFilter}
+          options={productos}
+        />
+        {showVendedorFilter && (
+          <SelectFilter
+            label="Vendedor"
+            value={vendedorFilter}
+            onChange={setVendedorFilter}
+            options={vendedores}
+          />
         )}
-      </TableToolbar>
+        <SelectFilter
+          label="Moneda"
+          value={currencyFilter}
+          onChange={(value) => setCurrencyFilter(value as CurrencyCode | "all")}
+          options={MONEDA_OPTIONS}
+          allLabel="Todas"
+          className="sm:w-32"
+        />
+      </FilterBar>
 
       <VentasTable
         data={displayData}
         isLoading={loading}
-        onEdit={
-          permissions?.ventas.edit
-            ? (item) => {
-                setEditingItem(item);
-                setAutoNewCotizacion(false);
-                setIsDrawerOpen(true);
-              }
-            : undefined
-        }
-        onAddCotizacion={
-          permissions?.ventas.edit
-            ? (item) => {
-                setEditingItem(item);
-                setAutoNewCotizacion(true);
-                setIsDrawerOpen(true);
-              }
-            : undefined
-        }
+        onEdit={permissions?.ventas.edit ? (item) => openForm(item) : undefined}
+        onAddCotizacion={permissions?.ventas.edit ? (item) => openForm(item, true) : undefined}
         onDelete={
           permissions?.ventas.delete ? (id) => setDeleteId(id) : undefined
         }

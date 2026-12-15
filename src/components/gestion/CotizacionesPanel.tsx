@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { clsx } from "clsx";
-import { CheckCircle2, Loader2, Lock, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { CheckCircle2, Loader2, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   AppPortal,
   CatalogItem,
@@ -17,19 +16,24 @@ import { TiposCotizacionService } from "../../services/tiposCotizacion.service";
 import { formatCurrency } from "../../utils/format";
 import { formatDate, toDateKey, todayKey } from "../../utils/dates";
 import { ConfirmDialog } from "../forms/ConfirmDialog";
+import { RowActionButton } from "../tables/RowActions";
+import { Notice } from "../ui/Notice";
+import { StatusText, type StatusGlyphKind, type StatusTone } from "../ui/StatusText";
+import { cn } from "../ui/cn";
+import { buttonStyles, fieldStyles, textStyles } from "../ui/styles";
 
 const ESTADOS_EDITABLES: CotizacionEstado[] = ["En revisión interna", "Enviada al cliente", "Rechazada"];
 
-const ESTADO_CLASS: Record<CotizacionEstado, string> = {
-  "En revisión interna": "bg-amber-100 text-amber-800",
-  "Enviada al cliente": "bg-blue-100 text-blue-800",
-  Aceptada: "bg-emerald-100 text-emerald-800",
-  Rechazada: "bg-rose-100 text-rose-700",
+const ESTADO_MARK: Record<CotizacionEstado, { kind: StatusGlyphKind; tone: StatusTone }> = {
+  "En revisión interna": { kind: "empty", tone: "neutral" },
+  "Enviada al cliente": { kind: "half", tone: "info" },
+  Aceptada: { kind: "full", tone: "positive" },
+  Rechazada: { kind: "square", tone: "negative" },
 };
 
-const inputClass =
-  "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
-const labelClass = "mb-1 block text-[11px] font-medium text-slate-500";
+const inputClass = fieldStyles.input;
+const selectClass = fieldStyles.select;
+const labelClass = fieldStyles.label;
 
 /** Datos del prospecto que se "jalan" al cotizar con otra compañía. */
 export interface CotizacionDefaults {
@@ -261,30 +265,24 @@ export const CotizacionesPanel = ({
 
   return (
     <section
-      className="space-y-3 rounded-xl border border-primary/25 bg-primary/[0.03] p-4"
+      className="rounded border border-slate-200"
       // Enter dentro del panel no debe enviar el formulario de la gestión.
       onKeyDown={(e) => {
         if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") e.preventDefault();
       }}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-slate-800">
-            Cotizaciones por compañía{items.length > 0 ? ` (${items.length})` : ""}
-          </h3>
-          <p className="text-xs text-slate-500 [overflow-wrap:anywhere]">
-            {defaults.asegurado || "Prospecto"}
-            {defaults.vendedor ? ` · ${defaults.vendedor}` : ""}: cotízalo con varias compañías y
-            elige con cuál se cierra.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
+        <h3 className={textStyles.sectionTitle}>
+          Cotizaciones por compañía
+          {items.length > 0 && <span className="ml-1.5 font-normal text-slate-500">({items.length})</span>}
+        </h3>
         {canEdit && (
           <button
             type="button"
             onClick={openNew}
             disabled={busy || loading || Boolean(elegida) || (draft !== null && !editingId)}
             title={elegida ? "Ya se eligió una compañía. Reabre la selección para cotizar con otra." : undefined}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
+            className={cn(buttonStyles.secondary, "h-7 px-2.5 text-[12px]")}
           >
             <Plus size={14} />
             Otra compañía
@@ -293,11 +291,11 @@ export const CotizacionesPanel = ({
       </div>
 
       {elegida && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-          <span className="flex min-w-0 items-start gap-1.5">
-            <CheckCircle2 size={14} className="mt-0.5 shrink-0" />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5 text-[13px] text-slate-800">
+          <span className="flex min-w-0 items-start gap-2">
+            <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-700" />
             <span className="[overflow-wrap:anywhere]">
-              Se cierra con <strong>{elegida.compania}</strong>. Las demás cotizaciones quedaron bloqueadas.
+              Se cierra con <strong>{elegida.compania}</strong>. Las demás quedaron bloqueadas.
             </span>
           </span>
           {canEdit && resultado !== "ganada" && (
@@ -305,9 +303,8 @@ export const CotizacionesPanel = ({
               type="button"
               disabled={busy}
               onClick={() => void run(() => service.reabrir(registroId))}
-              className="flex items-center gap-1 rounded-md border border-emerald-300 bg-white px-2 py-1 font-medium hover:bg-emerald-100 disabled:opacity-50"
+              className={buttonStyles.link}
             >
-              <RotateCcw size={12} />
               Reabrir selección
             </button>
           )}
@@ -315,20 +312,20 @@ export const CotizacionesPanel = ({
       )}
 
       {error && (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-          {error}
-        </p>
+        <div className="border-b border-slate-200 p-3">
+          <Notice tone="error">{error}</Notice>
+        </div>
       )}
 
       {draft && (
-        <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3">
-          <p className="text-xs font-semibold text-slate-700">
+        <div className="space-y-3 border-b border-slate-200 p-4">
+          <p className="text-[13px] font-semibold text-slate-900">
             {editingId ? "Editar cotización" : "Nueva cotización con otra compañía"}
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className={labelClass}>Compañía *</label>
-              <select className={inputClass} value={draft.compania} onChange={(e) => set("compania", e.target.value)}>
+              <select className={selectClass} value={draft.compania} onChange={(e) => set("compania", e.target.value)}>
                 <option value="">Seleccionar...</option>
                 {withValue(companiaOptions, draft.compania).map((nombre) => (
                   <option key={nombre} value={nombre}>{nombre}</option>
@@ -337,7 +334,7 @@ export const CotizacionesPanel = ({
             </div>
             <div>
               <label className={labelClass}>{productoLabel}</label>
-              <select className={inputClass} value={draft.producto} onChange={(e) => set("producto", e.target.value)}>
+              <select className={selectClass} value={draft.producto} onChange={(e) => set("producto", e.target.value)}>
                 <option value="">
                   {productosPorCompania && !draft.compania ? "Elige primero la compañía" : "Seleccionar..."}
                 </option>
@@ -348,7 +345,7 @@ export const CotizacionesPanel = ({
             </div>
             <div>
               <label className={labelClass}>Tipo de cotización</label>
-              <select className={inputClass} value={draft.tipoCotizacion} onChange={(e) => set("tipoCotizacion", e.target.value)}>
+              <select className={selectClass} value={draft.tipoCotizacion} onChange={(e) => set("tipoCotizacion", e.target.value)}>
                 <option value="">Seleccionar...</option>
                 {withValue(tipos.map((t) => t.nombre), draft.tipoCotizacion).map((nombre) => (
                   <option key={nombre} value={nombre}>{nombre}</option>
@@ -358,7 +355,7 @@ export const CotizacionesPanel = ({
             <div>
               <label className={labelClass}>Status de la cotización</label>
               <select
-                className={inputClass}
+                className={selectClass}
                 value={draft.estado}
                 onChange={(e) => set("estado", e.target.value as CotizacionEstado)}
               >
@@ -372,7 +369,7 @@ export const CotizacionesPanel = ({
               {monedaFija ? (
                 <input className={inputClass} value={monedaFija === "$" ? "Dólares ($)" : "Lempiras (L)"} disabled />
               ) : (
-                <select className={inputClass} value={draft.moneda} onChange={(e) => set("moneda", e.target.value as CurrencyCode)}>
+                <select className={selectClass} value={draft.moneda} onChange={(e) => set("moneda", e.target.value as CurrencyCode)}>
                   <option value="L">Lempiras (L)</option>
                   <option value="$">Dólares ($)</option>
                 </select>
@@ -398,7 +395,7 @@ export const CotizacionesPanel = ({
             <textarea
               rows={2}
               maxLength={5000}
-              className={inputClass}
+              className={fieldStyles.textarea}
               value={draft.observaciones}
               onChange={(e) => set("observaciones", e.target.value)}
             />
@@ -411,7 +408,7 @@ export const CotizacionesPanel = ({
                 setEditingId(null);
                 setError("");
               }}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-600 hover:bg-slate-50"
+              className={buttonStyles.secondary}
             >
               Cancelar
             </button>
@@ -419,7 +416,7 @@ export const CotizacionesPanel = ({
               type="button"
               disabled={busy}
               onClick={() => void save()}
-              className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-dark disabled:opacity-50"
+              className={buttonStyles.primary}
             >
               {busy && <Loader2 size={12} className="animate-spin" />}
               Guardar cotización
@@ -429,86 +426,88 @@ export const CotizacionesPanel = ({
       )}
 
       {loading ? (
-        <div className="flex justify-center py-3 text-slate-400">
+        <div className="flex justify-center py-5 text-slate-400">
           <Loader2 size={18} className="animate-spin" />
         </div>
       ) : items.length === 0 ? (
         !draft && (
-          <p className="text-xs text-slate-500">
-            Aún no hay cotizaciones con otras compañías. Usa “Otra compañía” para cotizar este mismo
-            prospecto con una aseguradora distinta; los datos del prospecto se copian solos.
+          <p className="px-4 py-4 text-[13px] leading-5 text-slate-500">
+            Aún no hay cotizaciones. Usa “Otra compañía” para cotizar este mismo prospecto; sus datos
+            se copian solos.
           </p>
         )
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-slate-100">
           {items.map((item) => (
             <li
               key={item.id}
-              className={clsx(
-                "rounded-lg border bg-white p-3",
-                item.elegida ? "border-emerald-300 ring-1 ring-emerald-200" : "border-slate-200",
-                item.bloqueada && "opacity-70",
+              className={cn(
+                "flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-3",
+                item.elegida && "bg-primary-50",
               )}
             >
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-slate-800 [overflow-wrap:anywhere]">{item.compania}</span>
-                    <span className={clsx("rounded-full px-2 py-0.5 text-[10px] font-semibold", ESTADO_CLASS[item.estado])}>
-                      {item.estado}
-                    </span>
-                    {item.bloqueada && (
-                      <span className="flex items-center gap-1 text-[10px] font-medium text-slate-500">
-                        <Lock size={11} /> Bloqueada
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-500 [overflow-wrap:anywhere]">
-                    {[item.producto, item.tipoCotizacion].filter(Boolean).join(" · ") ||
-                      `Sin ${productoLabel.toLowerCase()}`}
-                    {" · "}
-                    {formatDate(item.fechaCotizacion)}
+              <div className={cn("min-w-0 flex-1", item.bloqueada && "opacity-60")}>
+                <p className="text-[14px] font-medium leading-[18px] text-slate-900 [overflow-wrap:anywhere]">
+                  {item.compania}
+                </p>
+                <p className="mt-0.5 text-[12px] leading-4 text-slate-500 [overflow-wrap:anywhere]">
+                  {[
+                    item.producto || `Sin ${productoLabel.toLowerCase()}`,
+                    item.tipoCotizacion,
+                    formatDate(item.fechaCotizacion),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+                {item.observaciones && (
+                  <p className="mt-0.5 text-[12px] leading-4 text-slate-500 [overflow-wrap:anywhere]">
+                    {item.observaciones}
                   </p>
-                  {item.observaciones && (
-                    <p className="text-xs text-slate-500 [overflow-wrap:anywhere]">{item.observaciones}</p>
-                  )}
-                </div>
-                <div className="shrink-0 text-xs sm:text-right">
-                  <div className="font-semibold text-slate-900">
-                    {item.prima != null ? formatCurrency(item.prima, item.moneda) : "Prima —"}
-                  </div>
-                  {!sinSumaAsegurada && Boolean(item.sumaAsegurada) && item.sumaAsegurada != null && (
-                    <div className="text-slate-500">SA {formatCurrency(item.sumaAsegurada, item.moneda)}</div>
-                  )}
-                </div>
+                )}
               </div>
 
-              {canEdit && !item.bloqueada && !item.elegida && (
-                <div className="mt-2 flex flex-wrap justify-end gap-1.5">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => openEdit(item)}
-                    className="flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50"
-                  >
-                    <Pencil size={11} /> Editar
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void run(() => service.remove(registroId, item.id))}
-                    className="flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] text-rose-600 hover:bg-rose-50"
-                  >
-                    <Trash2 size={11} /> Eliminar
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setConfirmElegir(item)}
-                    className="flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
-                  >
-                    <CheckCircle2 size={11} /> Elegir esta compañía
-                  </button>
+              <div className={cn("text-[13px] leading-[18px] sm:w-[132px]", item.bloqueada && "opacity-60")}>
+                <StatusText {...ESTADO_MARK[item.estado]}>{item.estado}</StatusText>
+                {item.bloqueada && (
+                  <p className="mt-0.5 flex items-center gap-1 text-[12px] text-slate-500">
+                    <Lock size={11} /> Bloqueada
+                  </p>
+                )}
+              </div>
+
+              <div className={cn("text-[14px] leading-[18px] tabular-nums sm:w-28 sm:text-right", item.bloqueada && "opacity-60")}>
+                {item.prima != null ? formatCurrency(item.prima, item.moneda) : "Prima —"}
+                {!sinSumaAsegurada && item.sumaAsegurada ? (
+                  <p className="mt-0.5 text-[12px] leading-4 text-slate-500" title="Suma asegurada">
+                    {formatCurrency(item.sumaAsegurada, item.moneda)}
+                  </p>
+                ) : null}
+              </div>
+
+              {canEdit && (
+                <div className="flex shrink-0 items-center gap-0.5 sm:w-[124px] sm:justify-end">
+                  {!item.bloqueada && !item.elegida && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setConfirmElegir(item)}
+                        title="Cerrar la gestión con esta compañía"
+                        className={cn(buttonStyles.secondary, "h-7 px-2 text-[12px]")}
+                      >
+                        Elegir
+                      </button>
+                      <RowActionButton icon={Pencil} title="Editar cotización" onClick={() => openEdit(item)} />
+                      <RowActionButton
+                        icon={Trash2}
+                        danger
+                        title="Eliminar cotización"
+                        onClick={() => {
+                          if (!busy) void run(() => service.remove(registroId, item.id));
+                        }}
+                      />
+                    </>
+                  )}
                 </div>
               )}
             </li>

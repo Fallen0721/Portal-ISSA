@@ -19,7 +19,7 @@ export const MainNav = () => {
       <nav
         ref={ref}
         aria-label="Secciones del portal"
-        className="no-scrollbar -mb-px flex items-stretch gap-1 overflow-x-auto px-3 sm:px-6"
+        className="no-scrollbar mx-auto -mb-px flex w-full max-w-[1480px] items-stretch gap-1 overflow-x-auto px-1 sm:px-3"
       >
         {items.map((item) => {
           const active = isNavItemActive(item, pathname);

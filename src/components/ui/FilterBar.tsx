@@ -11,7 +11,7 @@ interface FilterBarProps {
 }
 
 export const FilterBar = ({ children, resultLabel, onReset, canReset = false }: FilterBarProps) => (
-  <div className={clsx("flex flex-wrap items-end gap-x-4 gap-y-3 px-4 py-3", surface)}>
+  <div className={clsx("flex flex-wrap items-end gap-x-3 gap-y-3 px-4 py-3", surface)}>
     {children}
     {resultLabel || onReset ? (
       <div className="ml-auto flex h-8 items-center gap-4">

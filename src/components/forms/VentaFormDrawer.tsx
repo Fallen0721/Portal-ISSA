@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Drawer } from "./Drawer";
-import { InputField, SelectField } from "./FormFields";
+import { Drawer, DrawerFooter, FormSection } from "./Drawer";
+import { FieldHint, InputField, SelectField, StatusSelectField, TextAreaField } from "./FormFields";
+import { Notice } from "../ui/Notice";
+import { buttonStyles } from "../ui/styles";
 import {
   ALIANZA_TIPO_OPTIONS,
   AlianzaTipo,
@@ -103,7 +105,7 @@ export const VentaFormDrawer = ({
   const [canales, setCanales] = useState<CatalogItem[]>([]);
   const [vendedores, setVendedores] = useState<CatalogItem[]>([]);
   const [formError, setFormError] = useState("");
-  const formErrorRef = useRef<HTMLParagraphElement>(null);
+  const formErrorRef = useRef<HTMLDivElement>(null);
   // El error queda al final de un formulario largo: llevarlo a la vista.
   useEffect(() => {
     if (formError) formErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -224,18 +226,15 @@ export const VentaFormDrawer = ({
   );
   const currentResult = selectedStatus?.resultado ?? formData.resultadoComercial;
 
-  const statusGroups = useMemo(() => {
-    const groups = new Map<string, StatusGestion[]>();
+  const statusGroups = useMemo((): [string, string[]][] => {
+    if (statuses.length === 0) return [["Status", Object.values(VentaStatus)]];
+    const groups = new Map<string, string[]>();
     for (const status of statuses) {
       const etapa = status.etapa || "Sin etapa";
-      groups.set(etapa, [...(groups.get(etapa) ?? []), status]);
+      groups.set(etapa, [...(groups.get(etapa) ?? []), status.nombre]);
     }
     return Array.from(groups.entries());
   }, [statuses]);
-
-  const currentStatusIsMissing = Boolean(
-    formData.status && !statuses.some((status) => status.nombre === formData.status),
-  );
 
   const productoOptions = withCurrent(
     productos.map((p) => ({ value: p.nombre, label: p.nombre })),
@@ -259,10 +258,10 @@ export const VentaFormDrawer = ({
       dismissible={false}
       isOpen={isOpen}
       onClose={onClose}
-      title={initialData ? "Editar Gestión / Venta" : "Nueva Gestión / Venta"}
+      title={initialData ? "Editar gestión" : "Nueva gestión"}
       width="lg"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-5">
         {/* Solo con el drawer abierto: se monta de nuevo en cada apertura y así
             toma los datos actuales de la gestión (y no los de la vez anterior). */}
         {isOpen && initialData && (
@@ -298,301 +297,261 @@ export const VentaFormDrawer = ({
           />
         )}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <InputField
-            label="No. Póliza / Referencia"
-            type="text"
-            value={formData.no}
-            onChange={(event) => handleChange("no", event.target.value)}
-            maxLength={120}
-          />
-          <InputField
-            label={DATE_LABELS.prospecto}
-            type="date"
-            value={formData.fechaIngreso}
-            onChange={(event) => handleChange("fechaIngreso", event.target.value)}
-            required
-          />
-        </div>
-
-        <InputField
-          label="Asegurado"
-          value={formData.asegurado}
-          onChange={(event) => handleChange("asegurado", event.target.value)}
-          maxLength={190}
-          required
-        />
-
-        {/* Vendedor: dropdown del catálogo para roles elevados, input fijo para el resto */}
-        {isElevated ? (
-          <SelectField
-            label="Vendedor"
-            value={formData.vendedor || ""}
-            onChange={(event) => handleChange("vendedor", event.target.value)}
-            options={withCurrent(
-              vendedores.map((v) => ({ value: v.nombre, label: v.nombre })),
-              formData.vendedor,
-              formData.vendedor === user?.name ? "" : undefined,
-            )}
-          />
-        ) : (
-          <InputField
-            label="Vendedor"
-            value={formData.vendedor || user?.name || ""}
-            disabled
-          />
-        )}
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <SelectField
-            label="Producto"
-            value={formData.producto}
-            onChange={(event) => handleChange("producto", event.target.value)}
-            options={productoOptions}
-            disabled={Boolean(companiaElegida)}
-          />
-          <SelectField
-            label="Compañía"
-            value={formData.compania}
-            onChange={(event) => handleChange("compania", event.target.value)}
-            options={companiaOptions}
-            disabled={Boolean(companiaElegida)}
-          />
-        </div>
-        <p className="-mt-2 text-xs text-slate-500">
-          {companiaElegida
-            ? `Compañía y producto vienen de la cotización elegida (${companiaElegida}).`
-            : "Producto y compañía son opcionales."}
-        </p>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <SelectField
-            label="Tipo Venta"
-            value={formData.tipo}
-            onChange={(event) => handleChange("tipo", event.target.value)}
-            options={[
-              { value: "Nueva", label: "Nueva" },
-              { value: "Renovacion", label: "Renovación" },
-              { value: "Inclusion", label: "Inclusión" },
-              { value: "Asignacion", label: "Asignación" },
-            ]}
-            required
-          />
-          <SelectField
-            label="Canal"
-            value={formData.canal}
-            onChange={(event) => {
-              handleChange("canal", event.target.value as Canal);
-            }}
-            options={canalOptions}
-            required
-          />
-        </div>
-
-        {/* Datos de alianza: solo visible cuando el canal es Fusiona2 */}
-        {formData.canal === Canal.FUSIONA2 && (
-          <div className="space-y-4 rounded-lg border border-primary/30 bg-primary/5 p-4">
-            <h3 className="text-sm font-semibold text-slate-700">
-              Datos de la alianza (Fusiona2)
-            </h3>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <InputField
-                label="Alianza / Nombre del vendedor"
-                value={formData.alianza || ""}
-                onChange={(event) => handleChange("alianza", event.target.value)}
-                maxLength={190}
-                placeholder="Nombre del vendedor de la alianza"
-              />
-              <InputField
-                label="De dónde"
-                value={formData.alianzaOrigen ?? ""}
-                onChange={(event) =>
-                  handleChange("alianzaOrigen", event.target.value || null)
-                }
-                maxLength={190}
-                placeholder="Ej: Grupo Q"
-              />
-              <InputField
-                label="Ubicación"
-                value={formData.alianzaUbicacion ?? ""}
-                onChange={(event) =>
-                  handleChange("alianzaUbicacion", event.target.value || null)
-                }
-                maxLength={190}
-                placeholder="Ubicación de la alianza"
-              />
-              <SelectField
-                label="Tipo de alianza"
-                value={formData.alianzaTipo ?? ""}
-                onChange={(event) =>
-                  handleChange(
-                    "alianzaTipo",
-                    (event.target.value || null) as AlianzaTipo | null,
-                  )
-                }
-                options={ALIANZA_TIPO_OPTIONS}
-              />
-            </div>
+        <FormSection title="Datos del prospecto">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <InputField
+              label="No. Póliza / Referencia"
+              type="text"
+              value={formData.no}
+              onChange={(event) => handleChange("no", event.target.value)}
+              maxLength={120}
+            />
+            <InputField
+              label={DATE_LABELS.prospecto}
+              type="date"
+              value={formData.fechaIngreso}
+              onChange={(event) => handleChange("fechaIngreso", event.target.value)}
+              required
+            />
           </div>
-        )}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <SelectField
-            label="Moneda"
-            value={formData.moneda}
-            onChange={(event) =>
-              handleChange("moneda", event.target.value as Venta["moneda"])
-            }
-            options={[
-              { value: "L", label: "Lempiras" },
-              { value: "$", label: "Dólares" },
-            ]}
+          <InputField
+            label="Asegurado"
+            value={formData.asegurado}
+            onChange={(event) => handleChange("asegurado", event.target.value)}
+            maxLength={190}
             required
-            className="col-span-1"
           />
-          <InputField
-            label="Suma Asegurada"
-            type="number"
-            min={0}
-            step="0.01"
-            max={MAX_AMOUNT}
-            value={formData.sumaAsegurada || ""}
-            onChange={(event) =>
-              handleChange("sumaAsegurada", parseFloat(event.target.value) || 0)
-            }
-            className="col-span-1"
-          />
-          <InputField
-            label="Prima Neta"
-            type="number"
-            min={0}
-            step="0.01"
-            max={MAX_AMOUNT}
-            value={formData.primaNetaAnual || ""}
-            onChange={(event) =>
-              handleChange(
-                "primaNetaAnual",
-                parseFloat(event.target.value) || 0,
-              )
-            }
-            className="col-span-1"
-          />
-        </div>
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
-            Status
-          </label>
-          <select
+          {/* Vendedor: dropdown del catálogo para roles elevados, input fijo para el resto */}
+          {isElevated ? (
+            <SelectField
+              label="Vendedor"
+              value={formData.vendedor || ""}
+              onChange={(event) => handleChange("vendedor", event.target.value)}
+              options={withCurrent(
+                vendedores.map((v) => ({ value: v.nombre, label: v.nombre })),
+                formData.vendedor,
+                formData.vendedor === user?.name ? "" : undefined,
+              )}
+            />
+          ) : (
+            <InputField
+              label="Vendedor"
+              value={formData.vendedor || user?.name || ""}
+              disabled
+            />
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <SelectField
+              label="Tipo Venta"
+              value={formData.tipo}
+              onChange={(event) => handleChange("tipo", event.target.value)}
+              options={[
+                { value: "Nueva", label: "Nueva" },
+                { value: "Renovacion", label: "Renovación" },
+                { value: "Inclusion", label: "Inclusión" },
+                { value: "Asignacion", label: "Asignación" },
+              ]}
+              required
+            />
+            <SelectField
+              label="Canal"
+              value={formData.canal}
+              onChange={(event) => {
+                handleChange("canal", event.target.value as Canal);
+              }}
+              options={canalOptions}
+              required
+            />
+          </div>
+
+          {/* Datos de alianza: solo visible cuando el canal es Fusiona2 */}
+          {formData.canal === Canal.FUSIONA2 && (
+            <div className="space-y-3 rounded border border-slate-200 bg-slate-50 p-4">
+              <p className="text-[13px] font-semibold text-slate-900">Datos de la alianza (Fusiona2)</p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <InputField
+                  label="Alianza / Nombre del vendedor"
+                  value={formData.alianza || ""}
+                  onChange={(event) => handleChange("alianza", event.target.value)}
+                  maxLength={190}
+                  placeholder="Nombre del vendedor de la alianza"
+                />
+                <InputField
+                  label="De dónde"
+                  value={formData.alianzaOrigen ?? ""}
+                  onChange={(event) =>
+                    handleChange("alianzaOrigen", event.target.value || null)
+                  }
+                  maxLength={190}
+                  placeholder="Ej: Grupo Q"
+                />
+                <InputField
+                  label="Ubicación"
+                  value={formData.alianzaUbicacion ?? ""}
+                  onChange={(event) =>
+                    handleChange("alianzaUbicacion", event.target.value || null)
+                  }
+                  maxLength={190}
+                  placeholder="Ubicación de la alianza"
+                />
+                <SelectField
+                  label="Tipo de alianza"
+                  value={formData.alianzaTipo ?? ""}
+                  onChange={(event) =>
+                    handleChange(
+                      "alianzaTipo",
+                      (event.target.value || null) as AlianzaTipo | null,
+                    )
+                  }
+                  options={ALIANZA_TIPO_OPTIONS}
+                />
+              </div>
+            </div>
+          )}
+        </FormSection>
+
+        <FormSection title="Producto y montos">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <SelectField
+              label="Producto"
+              value={formData.producto}
+              onChange={(event) => handleChange("producto", event.target.value)}
+              options={productoOptions}
+              disabled={Boolean(companiaElegida)}
+            />
+            <SelectField
+              label="Compañía"
+              value={formData.compania}
+              onChange={(event) => handleChange("compania", event.target.value)}
+              options={companiaOptions}
+              disabled={Boolean(companiaElegida)}
+            />
+          </div>
+          <FieldHint>
+            {companiaElegida
+              ? `Compañía y producto vienen de la cotización elegida (${companiaElegida}).`
+              : "Producto y compañía son opcionales."}
+          </FieldHint>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <SelectField
+              label="Moneda"
+              value={formData.moneda}
+              onChange={(event) =>
+                handleChange("moneda", event.target.value as Venta["moneda"])
+              }
+              options={[
+                { value: "L", label: "Lempiras" },
+                { value: "$", label: "Dólares" },
+              ]}
+              required
+            />
+            <InputField
+              label="Suma Asegurada"
+              type="number"
+              min={0}
+              step="0.01"
+              max={MAX_AMOUNT}
+              value={formData.sumaAsegurada || ""}
+              onChange={(event) =>
+                handleChange("sumaAsegurada", parseFloat(event.target.value) || 0)
+              }
+            />
+            <InputField
+              label="Prima Neta"
+              type="number"
+              min={0}
+              step="0.01"
+              max={MAX_AMOUNT}
+              value={formData.primaNetaAnual || ""}
+              onChange={(event) =>
+                handleChange(
+                  "primaNetaAnual",
+                  parseFloat(event.target.value) || 0,
+                )
+              }
+            />
+          </div>
+        </FormSection>
+
+        <FormSection title="Status y fechas">
+          <StatusSelectField
             value={formData.status}
-            onChange={(event) => handleChange("status", event.target.value)}
-            required
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          >
-            <option value="">Seleccionar...</option>
-            {currentStatusIsMissing && (
-              <optgroup label="Status histórico">
-                <option value={formData.status}>{formData.status}</option>
-              </optgroup>
-            )}
-            {statusGroups.length > 0 ? (
-              statusGroups.map(([etapa, items]) => (
-                <optgroup key={etapa} label={etapa}>
-                  {items.map((status) => (
-                    <option key={status.id} value={status.nombre}>
-                      {status.nombre}
-                    </option>
-                  ))}
-                </optgroup>
-              ))
-            ) : (
-              <optgroup label="Status">
-                {Object.values(VentaStatus).map((status) => (
-                  <option key={status} value={status}>{status}</option>
-                ))}
-              </optgroup>
-            )}
-          </select>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <InputField
-            label={DATE_LABELS.ingreso}
-            type="date"
-            title="Se llena sola cuando el prospecto pasa a cotización"
-            value={toNullableDateKey(formData.fechaCotizacion) ?? ""}
-            onChange={(event) => handleChange("fechaCotizacion", event.target.value || null)}
+            onChange={(value) => handleChange("status", value)}
+            groups={statusGroups}
           />
-          <InputField
-            label="Ingreso a Compañía"
-            type="date"
-            value={toNullableDateKey(formData.fechaIngresoCompania) ?? ""}
-            onChange={(event) => handleChange("fechaIngresoCompania", event.target.value || null)}
-          />
-          <InputField
-            label={DATE_LABELS.cierre}
-            type="date"
-            value={toNullableDateKey(formData.fechaCierre) ?? ""}
-            onChange={(event) =>
-              handleChange("fechaCierre", event.target.value || null)
-            }
-          />
-        </div>
-        <p className="-mt-2 text-xs text-slate-500">
-          La fecha de cotización se llena sola al pasar a cotización y la de cierre al cerrar; ambas se pueden corregir.
-        </p>
 
-        {currentResult === "perdida" && (
-          <SelectField label="Motivo de pérdida" value={formData.motivoPerdida ?? ""}
-            onChange={(event) => handleChange("motivoPerdida", event.target.value || null)}
-            options={withCurrent(LOSS_REASONS.comercial.map((value) => ({ value, label: value })), formData.motivoPerdida)} required />
-        )}
-        {currentResult === "cancelada" && (
-          <SelectField label="Motivo de cancelación" value={formData.motivoCancelacion ?? ""}
-            onChange={(event) => handleChange("motivoCancelacion", event.target.value || null)}
-            options={withCurrent(CANCELLATION_REASONS.comercial.map((value) => ({ value, label: value })), formData.motivoCancelacion)} required />
-        )}
+          {currentResult === "perdida" && (
+            <SelectField label="Motivo de pérdida" value={formData.motivoPerdida ?? ""}
+              onChange={(event) => handleChange("motivoPerdida", event.target.value || null)}
+              options={withCurrent(LOSS_REASONS.comercial.map((value) => ({ value, label: value })), formData.motivoPerdida)} required />
+          )}
+          {currentResult === "cancelada" && (
+            <SelectField label="Motivo de cancelación" value={formData.motivoCancelacion ?? ""}
+              onChange={(event) => handleChange("motivoCancelacion", event.target.value || null)}
+              options={withCurrent(CANCELLATION_REASONS.comercial.map((value) => ({ value, label: value })), formData.motivoCancelacion)} required />
+          )}
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
-            Observaciones
-          </label>
-          <textarea
-            className="w-full rounded-lg border border-slate-200 p-2 focus:border-primary focus:ring-1 focus:ring-primary"
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <InputField
+              label={DATE_LABELS.ingreso}
+              type="date"
+              title="Se llena sola cuando el prospecto pasa a cotización"
+              value={toNullableDateKey(formData.fechaCotizacion) ?? ""}
+              onChange={(event) => handleChange("fechaCotizacion", event.target.value || null)}
+            />
+            <InputField
+              label="Ingreso a Compañía"
+              type="date"
+              value={toNullableDateKey(formData.fechaIngresoCompania) ?? ""}
+              onChange={(event) => handleChange("fechaIngresoCompania", event.target.value || null)}
+            />
+            <InputField
+              label={DATE_LABELS.cierre}
+              type="date"
+              value={toNullableDateKey(formData.fechaCierre) ?? ""}
+              onChange={(event) =>
+                handleChange("fechaCierre", event.target.value || null)
+              }
+            />
+          </div>
+          <FieldHint>
+            La fecha de cotización se llena sola al pasar a cotización y la de cierre al cerrar; ambas se pueden corregir.
+          </FieldHint>
+
+          <TextAreaField
+            label="Observaciones"
             rows={3}
             maxLength={5000}
             value={formData.observaciones || ""}
-            onChange={(event) =>
-              handleChange("observaciones", event.target.value)
-            }
+            onChange={(event) => handleChange("observaciones", event.target.value)}
           />
-        </div>
+        </FormSection>
 
         {formError && (
-          <p ref={formErrorRef} role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {formError}
-          </p>
+          <div ref={formErrorRef}>
+            <Notice tone="error">{formError}</Notice>
+          </div>
         )}
 
-        <div className="flex justify-end gap-3 pt-4">
+        <DrawerFooter>
           <button
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            className={buttonStyles.secondary}
           >
             Cancelar
           </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="rounded-lg bg-primary px-4 py-2 text-white shadow-lg shadow-primary/30 hover:bg-primary-dark disabled:opacity-60 disabled:cursor-not-allowed"
-          >
+          <button type="submit" disabled={isSubmitting} className={buttonStyles.primary}>
             {isSubmitting
               ? (initialData ? "Guardando..." : "Creando...")
-              : (initialData ? "Actualizar" : "Crear Gestión")}
+              : (initialData ? "Guardar cambios" : "Crear gestión")}
           </button>
-        </div>
+        </DrawerFooter>
       </form>
     </Drawer>
   );

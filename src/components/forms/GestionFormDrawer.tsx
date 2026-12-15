@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Drawer } from "./Drawer";
-import { InputField, SelectField } from "./FormFields";
+import { Drawer, DrawerFooter, FormSection } from "./Drawer";
+import { FieldHint, InputField, SelectField, StatusSelectField, TextAreaField } from "./FormFields";
+import { Notice } from "../ui/Notice";
+import { buttonStyles } from "../ui/styles";
 import {
   ALIANZA_TIPO_OPTIONS,
   AlianzaTipo,
@@ -158,7 +160,7 @@ export const GestionFormDrawer = ({
   const [formData, setFormData] = useState<GestionMutationInput>(emptyForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
-  const formErrorRef = useRef<HTMLParagraphElement>(null);
+  const formErrorRef = useRef<HTMLDivElement>(null);
   // El error queda al final de un formulario largo: llevarlo a la vista.
   useEffect(() => {
     if (formError) formErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -296,12 +298,11 @@ export const GestionFormDrawer = ({
   };
 
   // Agrupación de status por etapa para el <select>.
-  const statusGroups = useMemo(() => {
-    const groups = new Map<string, StatusGestion[]>();
-    for (const s of statuses) {
-      const key = s.etapa ?? "Sin etapa";
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key)!.push(s);
+  const statusGroups = useMemo((): [string, string[]][] => {
+    const groups = new Map<string, string[]>();
+    for (const status of statuses) {
+      const etapa = status.etapa || "Sin etapa";
+      groups.set(etapa, [...(groups.get(etapa) ?? []), status.nombre]);
     }
     return Array.from(groups.entries());
   }, [statuses]);
@@ -312,10 +313,6 @@ export const GestionFormDrawer = ({
   );
   const currentResult = selectedStatus?.resultado ?? formData.resultadoComercial;
   const reasonArea = statusArea;
-  const currentStatusIsMissing = Boolean(
-    formData.status && !statuses.some((status) => status.nombre === formData.status),
-  );
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
@@ -387,10 +384,10 @@ export const GestionFormDrawer = ({
       dismissible={false}
       isOpen={isOpen}
       onClose={onClose}
-      title={initialData ? `Editar Gestión ${titleLabel}` : `Nueva Gestión ${titleLabel}`}
+      title={initialData ? `Editar gestión: ${titleLabel}` : `Nueva gestión: ${titleLabel}`}
       width="lg"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-5">
         {/* Solo con el drawer abierto: se monta de nuevo en cada apertura y así
             toma los datos actuales de la gestión (y no los de la vez anterior). */}
         {isOpen && initialData && cotizacionesService && (
@@ -437,268 +434,278 @@ export const GestionFormDrawer = ({
           />
         )}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <InputField
-            label="No. Póliza / Referencia"
-            value={formData.no ?? ""}
-            onChange={(e) => handleChange("no", e.target.value || null)}
-            maxLength={120}
-          />
-          {prospectMode ? (
+        <FormSection title="Datos de la gestión">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <InputField
-              label={DATE_LABELS.prospecto}
-              type="date"
-              value={formData.fechaIngreso}
-              onChange={(e) => handleChange("fechaIngreso", e.target.value)}
+              label="No. Póliza / Referencia"
+              value={formData.no ?? ""}
+              onChange={(e) => handleChange("no", e.target.value || null)}
+              maxLength={120}
+            />
+            {prospectMode ? (
+              <InputField
+                label={DATE_LABELS.prospecto}
+                type="date"
+                value={formData.fechaIngreso}
+                onChange={(e) => handleChange("fechaIngreso", e.target.value)}
+                required
+              />
+            ) : (
+              <InputField
+                label="Fecha Ingreso"
+                type="date"
+                value={formData.fechaIngreso}
+                disabled
+              />
+            )}
+          </div>
+
+          <InputField
+            label="Asegurado"
+            value={formData.asegurado}
+            onChange={(e) => handleChange("asegurado", e.target.value)}
+            maxLength={190}
+            required
+          />
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {canSelectVendedor ? (
+              <SelectField
+                label="Vendedor"
+                value={formData.vendedor ?? ""}
+                onChange={(e) => handleChange("vendedor", e.target.value)}
+                options={withCurrent(
+                  toOptions(vendedores),
+                  formData.vendedor,
+                  formData.vendedor === user?.name ? "" : undefined,
+                )}
+              />
+            ) : (
+              <InputField
+                label="Vendedor"
+                value={formData.vendedor ?? user?.name ?? ""}
+                disabled
+              />
+            )}
+            <SelectField
+              label="Tipo"
+              value={formData.tipo}
+              onChange={(e) => handleChange("tipo", e.target.value)}
+              options={[
+                { value: "Individual", label: "Individual" },
+                { value: "Corporativo", label: "Corporativo" },
+              ]}
               required
             />
-          ) : (
-            <InputField
-              label="Fecha Ingreso"
-              type="date"
-              value={formData.fechaIngreso}
-              disabled
-            />
-          )}
-        </div>
-
-        <InputField
-          label="Asegurado"
-          value={formData.asegurado}
-          onChange={(e) => handleChange("asegurado", e.target.value)}
-          maxLength={190}
-          required
-        />
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {canSelectVendedor ? (
-            <SelectField
-              label="Vendedor"
-              value={formData.vendedor ?? ""}
-              onChange={(e) => handleChange("vendedor", e.target.value)}
-              options={withCurrent(
-                toOptions(vendedores),
-                formData.vendedor,
-                formData.vendedor === user?.name ? "" : undefined,
-              )}
-            />
-          ) : (
-            <InputField
-              label="Vendedor"
-              value={formData.vendedor ?? user?.name ?? ""}
-              disabled
-            />
-          )}
-          <SelectField
-            label="Tipo"
-            value={formData.tipo}
-            onChange={(e) => handleChange("tipo", e.target.value)}
-            options={[
-              { value: "Individual", label: "Individual" },
-              { value: "Corporativo", label: "Corporativo" },
-            ]}
-            required
-          />
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <SelectField
-            label={lineaFia === "salud" || lineaFia === "viaje" ? "Plan" : "Producto"}
-            value={formData.producto}
-            onChange={(e) => handleChange("producto", e.target.value)}
-            options={withCurrent(toOptions(productos), formData.producto)}
-            required={!prospectMode}
-            disabled={Boolean(companiaElegida)}
-          />
-          <SelectField
-            label="Tipo Gestión"
-            value={formData.tipoGestion ?? ""}
-            onChange={(e) => handleChange("tipoGestion", e.target.value)}
-            options={withCurrent(toOptions(tiposGestion), formData.tipoGestion)}
-          />
-        </div>
-
-        {/* FIA Vida: detalle de producto (Índice si Indexado, Plazo si Término) */}
-        {lineaFia === "vida" && /indexad/i.test(formData.producto) && (
-          <SelectField
-            label="Índice"
-            value={formData.productoDetalle ?? ""}
-            onChange={(e) => handleChange("productoDetalle", e.target.value || null)}
-            options={PRODUCTO_DETALLE_INDEXADO.map((v) => ({ value: v, label: v }))}
-          />
-        )}
-        {lineaFia === "vida" && /t[eé]rmino/i.test(formData.producto) && (
-          <SelectField
-            label="Plazo"
-            value={formData.productoDetalle ?? ""}
-            onChange={(e) => handleChange("productoDetalle", e.target.value || null)}
-            options={PRODUCTO_DETALLE_TERMINO.map((v) => ({ value: v, label: v }))}
-          />
-        )}
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <SelectField
-            label="Compañía"
-            value={formData.compania}
-            onChange={(e) => handleChange("compania", e.target.value)}
-            options={withCurrent(toOptions(companias), formData.compania)}
-            required={!prospectMode}
-            disabled={Boolean(companiaElegida)}
-          />
-          <SelectField
-            label="Canal"
-            value={formData.canal}
-            onChange={(e) => handleChange("canal", e.target.value)}
-            options={withCurrent(toOptions(canales), formData.canal)}
-            required
-          />
-        </div>
-        {prospectMode && (
-          <p className="-mt-2 text-xs text-slate-500">
-            {companiaElegida
-              ? `Compañía y producto vienen de la cotización elegida (${companiaElegida}).`
-              : "Producto y compañía son opcionales mientras es prospecto; se piden al pasar a cotización."}
-          </p>
-        )}
-
-        {/* Datos de alianza: solo visible cuando el canal es Fusiona2 */}
-        {formData.canal === "Fusiona2" && (
-          <div className="space-y-4 rounded-lg border border-primary/30 bg-primary/5 p-4">
-            <h3 className="text-sm font-semibold text-slate-700">
-              Datos de la alianza (Fusiona2)
-            </h3>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <InputField
-                label="Alianza / Nombre del vendedor"
-                value={formData.alianza ?? ""}
-                onChange={(e) => handleChange("alianza", e.target.value || null)}
-                maxLength={190}
-                placeholder="Nombre del vendedor de la alianza"
-              />
-              <InputField
-                label="De dónde"
-                value={formData.alianzaOrigen ?? ""}
-                onChange={(e) =>
-                  handleChange("alianzaOrigen", e.target.value || null)
-                }
-                maxLength={190}
-                placeholder="Ej: Grupo Q"
-              />
-              <InputField
-                label="Ubicación"
-                value={formData.alianzaUbicacion ?? ""}
-                onChange={(e) =>
-                  handleChange("alianzaUbicacion", e.target.value || null)
-                }
-                maxLength={190}
-                placeholder="Ubicación de la alianza"
-              />
-              <SelectField
-                label="Tipo de alianza"
-                value={formData.alianzaTipo ?? ""}
-                onChange={(e) =>
-                  handleChange(
-                    "alianzaTipo",
-                    (e.target.value || null) as AlianzaTipo | null,
-                  )
-                }
-                options={ALIANZA_TIPO_OPTIONS}
-              />
-            </div>
           </div>
-        )}
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
-            Status
-          </label>
-          <select
-            value={formData.status}
-            onChange={(e) => handleChange("status", e.target.value)}
-            required
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-          >
-            <option value="">Seleccionar...</option>
-            {currentStatusIsMissing && (
-              <optgroup label="Status histórico">
-                <option value={formData.status}>{formData.status}</option>
-              </optgroup>
-            )}
-            {statusGroups.map(([etapa, items]) => (
-              <optgroup key={etapa} label={etapa}>
-                {items.map((s) => (
-                  <option key={s.id} value={s.nombre}>
-                    {s.nombre}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {lineaFia ? (
-            // FIA siempre opera en USD (ver docx de requerimientos).
-            <InputField label="Moneda" value="Dólares ($)" disabled />
-          ) : (
-            <SelectField
-              label="Moneda"
-              value={formData.moneda}
-              onChange={(e) =>
-                handleChange("moneda", e.target.value as CurrencyCode)
-              }
-              options={[
-                { value: "L", label: "Lempiras (L)" },
-                { value: "$", label: "Dólares ($)" },
-              ]}
-            />
-          )}
-          {lineaFia === "viaje" ? (
-            // Viaje no maneja suma asegurada: la prima ocupa ese lugar.
-            primaNetaField
-          ) : (
-            <InputField
-              label="Suma Asegurada"
-              type="number"
-              min={0}
-              step="0.01"
-              max={MAX_AMOUNT}
-              value={formData.sumaAsegurada || ""}
-              onChange={(e) =>
-                handleChange("sumaAsegurada", parseFloat(e.target.value) || 0)
-              }
-            />
-          )}
-        </div>
+        </FormSection>
 
-        {/* FIA Salud: Deducible; FIA Salud/Vida: Fecha de Renovación */}
-        {(lineaFia === "salud" || lineaFia === "vida") && (
+        <FormSection title="Producto y montos">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {lineaFia === "salud" && (
+            <SelectField
+              label={lineaFia === "salud" || lineaFia === "viaje" ? "Plan" : "Producto"}
+              value={formData.producto}
+              onChange={(e) => handleChange("producto", e.target.value)}
+              options={withCurrent(toOptions(productos), formData.producto)}
+              required={!prospectMode}
+              disabled={Boolean(companiaElegida)}
+            />
+            <SelectField
+              label="Tipo Gestión"
+              value={formData.tipoGestion ?? ""}
+              onChange={(e) => handleChange("tipoGestion", e.target.value)}
+              options={withCurrent(toOptions(tiposGestion), formData.tipoGestion)}
+            />
+          </div>
+
+          {/* FIA Vida: detalle de producto (Índice si Indexado, Plazo si Término) */}
+          {lineaFia === "vida" && /indexad/i.test(formData.producto) && (
+            <SelectField
+              label="Índice"
+              value={formData.productoDetalle ?? ""}
+              onChange={(e) => handleChange("productoDetalle", e.target.value || null)}
+              options={PRODUCTO_DETALLE_INDEXADO.map((v) => ({ value: v, label: v }))}
+            />
+          )}
+          {lineaFia === "vida" && /t[eé]rmino/i.test(formData.producto) && (
+            <SelectField
+              label="Plazo"
+              value={formData.productoDetalle ?? ""}
+              onChange={(e) => handleChange("productoDetalle", e.target.value || null)}
+              options={PRODUCTO_DETALLE_TERMINO.map((v) => ({ value: v, label: v }))}
+            />
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <SelectField
+              label="Compañía"
+              value={formData.compania}
+              onChange={(e) => handleChange("compania", e.target.value)}
+              options={withCurrent(toOptions(companias), formData.compania)}
+              required={!prospectMode}
+              disabled={Boolean(companiaElegida)}
+            />
+            <SelectField
+              label="Canal"
+              value={formData.canal}
+              onChange={(e) => handleChange("canal", e.target.value)}
+              options={withCurrent(toOptions(canales), formData.canal)}
+              required
+            />
+          </div>
+          {prospectMode && (
+            <FieldHint>
+              {companiaElegida
+                ? `Compañía y producto vienen de la cotización elegida (${companiaElegida}).`
+                : "Producto y compañía son opcionales mientras es prospecto; se piden al pasar a cotización."}
+            </FieldHint>
+          )}
+
+          {/* Datos de alianza: solo visible cuando el canal es Fusiona2 */}
+          {formData.canal === "Fusiona2" && (
+            <div className="space-y-3 rounded border border-slate-200 bg-slate-50 p-4">
+              <p className="text-[13px] font-semibold text-slate-900">Datos de la alianza (Fusiona2)</p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <InputField
+                  label="Alianza / Nombre del vendedor"
+                  value={formData.alianza ?? ""}
+                  onChange={(e) => handleChange("alianza", e.target.value || null)}
+                  maxLength={190}
+                  placeholder="Nombre del vendedor de la alianza"
+                />
+                <InputField
+                  label="De dónde"
+                  value={formData.alianzaOrigen ?? ""}
+                  onChange={(e) =>
+                    handleChange("alianzaOrigen", e.target.value || null)
+                  }
+                  maxLength={190}
+                  placeholder="Ej: Grupo Q"
+                />
+                <InputField
+                  label="Ubicación"
+                  value={formData.alianzaUbicacion ?? ""}
+                  onChange={(e) =>
+                    handleChange("alianzaUbicacion", e.target.value || null)
+                  }
+                  maxLength={190}
+                  placeholder="Ubicación de la alianza"
+                />
+                <SelectField
+                  label="Tipo de alianza"
+                  value={formData.alianzaTipo ?? ""}
+                  onChange={(e) =>
+                    handleChange(
+                      "alianzaTipo",
+                      (e.target.value || null) as AlianzaTipo | null,
+                    )
+                  }
+                  options={ALIANZA_TIPO_OPTIONS}
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {lineaFia ? (
+              // FIA siempre opera en USD (ver docx de requerimientos).
+              <InputField label="Moneda" value="Dólares ($)" disabled />
+            ) : (
+              <SelectField
+                label="Moneda"
+                value={formData.moneda}
+                onChange={(e) =>
+                  handleChange("moneda", e.target.value as CurrencyCode)
+                }
+                options={[
+                  { value: "L", label: "Lempiras (L)" },
+                  { value: "$", label: "Dólares ($)" },
+                ]}
+              />
+            )}
+            {lineaFia === "viaje" ? (
+              // Viaje no maneja suma asegurada: la prima ocupa ese lugar.
+              primaNetaField
+            ) : (
               <InputField
-                label="Deducible"
+                label="Suma Asegurada"
                 type="number"
                 min={0}
                 step="0.01"
                 max={MAX_AMOUNT}
-                value={formData.deducible ?? ""}
+                value={formData.sumaAsegurada || ""}
                 onChange={(e) =>
-                  handleChange("deducible", e.target.value ? parseFloat(e.target.value) : null)
+                  handleChange("sumaAsegurada", parseFloat(e.target.value) || 0)
                 }
               />
             )}
-            <InputField
-              label="Fecha de Renovación"
-              type="date"
-              value={formData.fechaRenovacion ?? ""}
-              onChange={(e) => handleChange("fechaRenovacion", e.target.value || null)}
-            />
           </div>
-        )}
+
+          {/* Vida: Prima Planeada + Prima Básica (sin campo calculado) */}
+          {isVida ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <InputField
+                label="Prima Planeada"
+                type="number"
+                min={0}
+                step="0.01"
+                max={MAX_AMOUNT}
+                value={formData.primaPlaneada || ""}
+                onChange={(e) =>
+                  handleChange("primaPlaneada", parseFloat(e.target.value) || 0)
+                }
+              />
+              <InputField
+                label="Prima Básica"
+                type="number"
+                min={0}
+                step="0.01"
+                max={MAX_AMOUNT}
+                value={formData.primaBasica ?? ""}
+                onChange={(e) =>
+                  handleChange(
+                    "primaBasica",
+                    e.target.value ? parseFloat(e.target.value) : null,
+                  )
+                }
+              />
+            </div>
+          ) : (
+            /* Salud y Riesgos Generales: Prima Neta directa (Viaje la muestra junto a Moneda) */
+            lineaFia !== "viaje" && primaNetaField
+          )}
+
+          {/* FIA Salud: Deducible; FIA Salud/Vida: Fecha de Renovación */}
+          {(lineaFia === "salud" || lineaFia === "vida") && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {lineaFia === "salud" && (
+                <InputField
+                  label="Deducible"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  max={MAX_AMOUNT}
+                  value={formData.deducible ?? ""}
+                  onChange={(e) =>
+                    handleChange("deducible", e.target.value ? parseFloat(e.target.value) : null)
+                  }
+                />
+              )}
+              <InputField
+                label="Fecha de Renovación"
+                type="date"
+                value={formData.fechaRenovacion ?? ""}
+                onChange={(e) => handleChange("fechaRenovacion", e.target.value || null)}
+              />
+            </div>
+          )}
+        </FormSection>
 
         {/* FIA Viaje: campos propios del viaje */}
         {lineaFia === "viaje" && (
-          <div className="space-y-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+          <FormSection title="Viaje">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <SelectField
                 label="Tipo de Póliza"
@@ -741,111 +748,71 @@ export const GestionFormDrawer = ({
                 }
               />
             </div>
+          </FormSection>
+        )}
+
+        <FormSection title="Status y fechas">
+          <StatusSelectField
+            value={formData.status}
+            onChange={(value) => handleChange("status", value)}
+            groups={statusGroups}
+          />
+
+          {currentResult === "perdida" && (
+            <SelectField label="Motivo de pérdida" value={formData.motivoPerdida ?? ""}
+              onChange={(e) => handleChange("motivoPerdida", e.target.value || null)}
+              options={withCurrent(LOSS_REASONS[reasonArea].map((value) => ({ value, label: value })), formData.motivoPerdida)} required />
+          )}
+          {currentResult === "cancelada" && (
+            <SelectField label="Motivo de cancelación" value={formData.motivoCancelacion ?? ""}
+              onChange={(e) => handleChange("motivoCancelacion", e.target.value || null)}
+              options={withCurrent(CANCELLATION_REASONS[reasonArea].map((value) => ({ value, label: value })), formData.motivoCancelacion)} required />
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <InputField label={prospectMode ? DATE_LABELS.ingreso : "Fecha de Cotización"} type="date" value={formData.fechaCotizacion ?? ""}
+              onChange={(e) => handleChange("fechaCotizacion", e.target.value || null)} />
+            <InputField label="Ingreso a Compañía" type="date" value={formData.fechaIngresoCompania ?? ""}
+              onChange={(e) => handleChange("fechaIngresoCompania", e.target.value || null)} />
+            <InputField label={prospectMode ? DATE_LABELS.cierre : "Fecha de Cierre"} type="date" value={formData.fechaCierre ?? ""}
+              onChange={(e) => handleChange("fechaCierre", e.target.value || null)} />
           </div>
-        )}
+          {prospectMode && (
+            <FieldHint>
+              La fecha de cotización se llena sola al pasar a cotización y la de cierre al cerrar; ambas se pueden corregir.
+            </FieldHint>
+          )}
 
-        {/* Dos columnas: en el ancho del panel, tres fechas por fila recortan
-            el texto del selector de fecha. */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <InputField label={prospectMode ? DATE_LABELS.ingreso : "Fecha de Cotización"} type="date" value={formData.fechaCotizacion ?? ""}
-            onChange={(e) => handleChange("fechaCotizacion", e.target.value || null)} />
-          <InputField label="Ingreso a Compañía" type="date" value={formData.fechaIngresoCompania ?? ""}
-            onChange={(e) => handleChange("fechaIngresoCompania", e.target.value || null)} />
-          <InputField label={prospectMode ? DATE_LABELS.cierre : "Fecha de Cierre"} type="date" value={formData.fechaCierre ?? ""}
-            onChange={(e) => handleChange("fechaCierre", e.target.value || null)} />
-        </div>
-        {prospectMode && (
-          <p className="-mt-2 text-xs text-slate-500">
-            La fecha de cotización se llena sola al pasar a cotización y la de cierre al cerrar; ambas se pueden corregir.
-          </p>
-        )}
-
-        {/* Vida: Prima Planeada + Prima Básica (sin campo calculado) */}
-        {isVida ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <InputField
-              label="Prima Planeada"
-              type="number"
-              min={0}
-              step="0.01"
-              max={MAX_AMOUNT}
-              value={formData.primaPlaneada || ""}
-              onChange={(e) =>
-                handleChange("primaPlaneada", parseFloat(e.target.value) || 0)
-              }
-            />
-            <InputField
-              label="Prima Básica"
-              type="number"
-              min={0}
-              step="0.01"
-              max={MAX_AMOUNT}
-              value={formData.primaBasica ?? ""}
-              onChange={(e) =>
-                handleChange(
-                  "primaBasica",
-                  e.target.value ? parseFloat(e.target.value) : null,
-                )
-              }
-            />
-          </div>
-        ) : (
-          /* Salud y Riesgos Generales: Prima Neta directa (Viaje la muestra junto a Moneda) */
-          lineaFia !== "viaje" && primaNetaField
-        )}
-
-        {currentResult === "perdida" && (
-          <SelectField label="Motivo de pérdida" value={formData.motivoPerdida ?? ""}
-            onChange={(e) => handleChange("motivoPerdida", e.target.value || null)}
-            options={withCurrent(LOSS_REASONS[reasonArea].map((value) => ({ value, label: value })), formData.motivoPerdida)} required />
-        )}
-        {currentResult === "cancelada" && (
-          <SelectField label="Motivo de cancelación" value={formData.motivoCancelacion ?? ""}
-            onChange={(e) => handleChange("motivoCancelacion", e.target.value || null)}
-            options={withCurrent(CANCELLATION_REASONS[reasonArea].map((value) => ({ value, label: value })), formData.motivoCancelacion)} required />
-        )}
-
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
-            Observaciones
-          </label>
-          <textarea
-            className="w-full rounded-lg border border-slate-200 p-2 focus:border-primary focus:ring-1 focus:ring-primary"
+          <TextAreaField
+            label="Observaciones"
             rows={3}
             maxLength={5000}
             value={formData.observaciones ?? ""}
             onChange={(e) => handleChange("observaciones", e.target.value)}
           />
-        </div>
+        </FormSection>
 
         {formError && (
-          <p ref={formErrorRef} role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {formError}
-          </p>
+          <div ref={formErrorRef}>
+            <Notice tone="error">{formError}</Notice>
+          </div>
         )}
 
-        <div className="flex justify-end gap-3 pt-4">
+        <DrawerFooter>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-slate-600 hover:bg-slate-50"
+            disabled={isSubmitting}
+            className={buttonStyles.secondary}
           >
             Cancelar
           </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="rounded-lg bg-primary px-4 py-2 text-white shadow-lg shadow-primary/30 hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
-          >
+          <button type="submit" disabled={isSubmitting} className={buttonStyles.primary}>
             {isSubmitting
-              ? initialData
-                ? "Guardando..."
-                : "Creando..."
-              : initialData
-                ? "Actualizar"
-                : "Crear Gestión"}
+              ? (initialData ? "Guardando..." : "Creando...")
+              : (initialData ? "Guardar cambios" : "Crear gestión")}
           </button>
-        </div>
+        </DrawerFooter>
       </form>
     </Drawer>
   );

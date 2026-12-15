@@ -25,7 +25,7 @@ export const ShellBar = () => {
   return (
     <header className="relative z-30 shrink-0 bg-shell text-white">
       <div aria-hidden className="absolute inset-x-0 top-0 h-[2px] bg-accent" />
-      <div className="flex h-12 items-center gap-3 px-3 sm:px-6">
+      <div className="mx-auto flex h-12 w-full max-w-[1480px] items-center gap-3 px-4 sm:px-6">
         <Link
           to="/"
           title="Ir al inicio"

@@ -78,3 +78,62 @@ export const InputField = ({ label, className, error, id, ...props }: InputField
     </FieldShell>
   );
 };
+
+interface TextAreaFieldProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
+  label: string;
+}
+
+export const TextAreaField = ({ label, className, id, ...props }: TextAreaFieldProps) => {
+  const autoId = useId();
+  const fieldId = id ?? autoId;
+  return (
+    <FieldShell id={fieldId} label={label} required={props.required} className={className}>
+      <textarea id={fieldId} className={fieldStyles.textarea} {...props} />
+    </FieldShell>
+  );
+};
+
+/** Texto de ayuda bajo un grupo de campos. */
+export const FieldHint = ({ children }: { children: React.ReactNode }) => (
+  <p className="!mt-2 text-[12px] leading-4 tracking-[0.32px] text-slate-500">{children}</p>
+);
+
+interface StatusSelectFieldProps {
+  value: string;
+  onChange: (value: string) => void;
+  /** Status agrupados por etapa. */
+  groups: [string, string[]][];
+}
+
+/** Selector de status por etapa; conserva el valor guardado aunque ya no exista en Opciones. */
+export const StatusSelectField = ({ value, onChange, groups }: StatusSelectFieldProps) => {
+  const fieldId = useId();
+  const isMissing = Boolean(value) && !groups.some(([, items]) => items.includes(value));
+  return (
+    <FieldShell id={fieldId} label="Status" required>
+      <select
+        id={fieldId}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        required
+        className={fieldStyles.select}
+      >
+        <option value="">Seleccionar...</option>
+        {isMissing && (
+          <optgroup label="Status histórico">
+            <option value={value}>{value}</option>
+          </optgroup>
+        )}
+        {groups.map(([etapa, items]) => (
+          <optgroup key={etapa} label={etapa}>
+            {items.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </FieldShell>
+  );
+};
