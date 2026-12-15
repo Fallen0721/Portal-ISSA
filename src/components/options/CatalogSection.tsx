@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { CatalogItemFormDrawer } from "../forms/CatalogItemFormDrawer";
+import { ConfirmDialog } from "../forms/ConfirmDialog";
+import { buttonStyles } from "../ui/styles";
+import { formatDate } from "../../utils/dates";
+import { OptionRow, OptionsBlock, OptionsSkeleton, SectionHeader } from "./OptionsList";
 import { useToast } from "../../hooks/useToast";
 import { CatalogItem } from "../../types/models";
 
@@ -27,7 +31,6 @@ interface CatalogSectionProps {
   description: string;
   entityLabel: string;
   service: CatalogService;
-  badgeClassName?: string;
   areaOptions?: AreaOption[];
   areaLabels?: Record<string, string>;
   areaGroups?: AreaGroup[];
@@ -37,22 +40,11 @@ interface CatalogSectionProps {
   companiaOptions?: AreaOption[];
 }
 
-const AREA_BADGE: Record<string, string> = {
-  comercial: "bg-blue-100 text-blue-800",
-  vida: "bg-emerald-100 text-emerald-800",
-  salud: "bg-rose-100 text-rose-800",
-  "daños": "bg-amber-100 text-amber-800",
-  fia_salud: "bg-rose-100 text-rose-800",
-  fia_vida: "bg-emerald-100 text-emerald-800",
-  fia_viaje: "bg-sky-100 text-sky-800",
-};
-
 export const CatalogSection = ({
   title,
   description,
   entityLabel,
   service,
-  badgeClassName = "bg-slate-100 text-slate-700",
   areaOptions,
   areaLabels,
   areaGroups,
@@ -64,7 +56,7 @@ export const CatalogSection = ({
   const [loading, setLoading] = useState(true);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editing, setEditing] = useState<CatalogItem | undefined>(undefined);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [toDelete, setToDelete] = useState<CatalogItem | null>(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -113,8 +105,10 @@ export const CatalogSection = ({
     }
   };
 
-  const handleDelete = async (id: string) => {
-    setDeletingId(id);
+  const handleDelete = async () => {
+    if (!toDelete) return;
+    const { id } = toDelete;
+    setToDelete(null);
     try {
       await service.remove(id);
       setItems((prev) => prev.filter((item) => item.id !== id));
@@ -124,8 +118,6 @@ export const CatalogSection = ({
         error instanceof Error ? error.message : `No se pudo eliminar el ${entityLabel.toLowerCase()}`,
         "error",
       );
-    } finally {
-      setDeletingId(null);
     }
   };
 
@@ -159,102 +151,65 @@ export const CatalogSection = ({
     return buckets;
   }, [areaGroups, items]);
 
-  const renderItemRow = (item: CatalogItem) => (
-    <div
-      key={item.id}
-      className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-4 py-3"
-    >
-      <div className="flex items-center gap-2 flex-wrap">
-        <span className="font-medium text-slate-800">{item.nombre}</span>
-        {item.areas.length > 0 && areaOptions && item.areas.map((a) => (
-          <span
-            key={a}
-            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${AREA_BADGE[a] ?? "bg-slate-100 text-slate-600"}`}
-          >
-            {areaLabels?.[a] ?? a}
-          </span>
-        ))}
-        {companiaOptions && item.compania && (
-          <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-800">
-            {item.compania}
-          </span>
-        )}
-      </div>
-      <div className="flex items-center gap-3">
-        <span className="text-xs text-slate-400">
-          {new Date(item.createdAt).toLocaleDateString("es-HN")}
-        </span>
-        <button
-          type="button"
-          onClick={() => openEdit(item)}
-          className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
-          title="Editar"
-        >
-          <Pencil size={14} />
-        </button>
-        <button
-          type="button"
-          onClick={() => void handleDelete(item.id)}
-          disabled={deletingId === item.id}
-          className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
-          title="Eliminar"
-        >
-          <Trash2 size={14} />
-        </button>
-      </div>
-    </div>
-  );
-
   const renderBlock = (blockTitle: string, data: CatalogItem[]) => (
-    <section
+    <OptionsBlock
       key={blockTitle}
-      className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+      title={blockTitle}
+      count={data.length}
+      emptyMessage="Sin elementos en esta categoría."
     >
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700">
-          {blockTitle}
-        </h3>
-        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${badgeClassName}`}>
-          {data.length} {data.length === 1 ? "elemento" : "elementos"}
-        </span>
-      </div>
-
-      {data.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-400">
-          No hay elementos creados para esta categoría.
-        </div>
-      ) : (
-        <div className="space-y-2">{data.map(renderItemRow)}</div>
-      )}
-    </section>
+      {data.map((item) => {
+        const detalle = [
+          ...(areaOptions ? item.areas.map((a) => areaLabels?.[a] ?? a) : []),
+          ...(companiaOptions && item.compania ? [item.compania] : []),
+        ].join(" · ");
+        return (
+          <OptionRow
+            key={item.id}
+            meta={formatDate(item.createdAt)}
+            onEdit={() => openEdit(item)}
+            onDelete={() => setToDelete(item)}
+          >
+            <p className="text-[14px] leading-[18px] text-slate-900 [overflow-wrap:anywhere]">{item.nombre}</p>
+            {detalle ? <p className="text-[12px] leading-4 text-slate-500">{detalle}</p> : null}
+          </OptionRow>
+        );
+      })}
+    </OptionsBlock>
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-800">{title}</h2>
-          <p className="mt-1 text-sm text-slate-500">{description}</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setIsDrawerOpen(true)}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white shadow-lg shadow-primary/30 hover:bg-primary-dark"
-        >
-          <Plus size={16} />
-          {`Nuevo ${entityLabel}`}
-        </button>
-      </div>
+    <div className="space-y-4">
+      <SectionHeader
+        title={title}
+        description={description}
+        action={
+          <button type="button" onClick={() => setIsDrawerOpen(true)} className={buttonStyles.primary}>
+            <Plus size={15} />
+            Agregar
+          </button>
+        }
+      />
 
       {loading ? (
-        <div className="py-20 text-center text-sm text-slate-400">Cargando...</div>
+        <OptionsSkeleton />
       ) : groupedItems ? (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {groupedItems.map((group) => renderBlock(group.label, group.data))}
         </div>
       ) : (
         renderBlock(title, items)
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(toDelete)}
+        onClose={() => setToDelete(null)}
+        onConfirm={() => void handleDelete()}
+        title={`Eliminar ${entityLabel.toLowerCase()}`}
+        message={`Se eliminará "${toDelete?.nombre ?? ""}" del catálogo.`}
+        confirmText="Eliminar"
+        isDestructive
+      />
 
       <CatalogItemFormDrawer
         isOpen={isDrawerOpen}

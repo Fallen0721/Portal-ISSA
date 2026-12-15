@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
 import { PermisosService } from "../services/permisos.service";
-import {
+import { PERMISO_STATUS_LABELS,
   PermisoLaboral,
   PermisoMutationInput,
   PermisoStatus,
 } from "../types/models";
 import { PermisosTable } from "../components/tables/PermisosTable";
-import { TableToolbar } from "../components/tables/TableToolbar";
+import { SelectFilter } from "../components/filters/fields";
+import { FilterBar } from "../components/ui/FilterBar";
+import { PageHeader } from "../components/ui/PageHeader";
+import { buttonStyles } from "../components/ui/styles";
 import { PermisoFormDrawer } from "../components/forms/PermisoFormDrawer";
 import { ConfirmDialog } from "../components/forms/ConfirmDialog";
-import { SelectField } from "../components/forms/FormFields";
 import { useToast } from "../hooks/useToast";
 import { useAuth } from "../hooks/useAuth";
 
@@ -102,35 +105,39 @@ export const PermisosPage = () => {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      <div className="flex flex-col gap-4">
-        <h2 className="text-2xl font-bold text-slate-800">
-          {isAdmin ? "Solicitudes de Permisos y Vacaciones" : "Mis Solicitudes"}
-        </h2>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title={isAdmin ? "Permisos y vacaciones" : "Mis solicitudes"}
+        actions={
+          <button
+            type="button"
+            onClick={() => {
+              setEditingItem(undefined);
+              setIsDrawerOpen(true);
+            }}
+            className={buttonStyles.primary}
+          >
+            <Plus size={15} />
+            Nueva solicitud
+          </button>
+        }
+      />
 
-      <div className="w-full rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:w-64">
-        <SelectField
-          label="Filtrar por Status"
-          value={filterStatus}
-          onChange={(event) =>
-            setFilterStatus(event.target.value as PermisoStatus)
-          }
+      <FilterBar
+        resultLabel={`${data.length} ${data.length === 1 ? "solicitud" : "solicitudes"}`}
+        onReset={() => setFilterStatus("")}
+        canReset={filterStatus !== ""}
+      >
+        <SelectFilter
+          label="Status"
+          value={filterStatus || "all"}
+          onChange={(value) => setFilterStatus(value === "all" ? "" : (value as PermisoStatus))}
           options={Object.values(PermisoStatus).map((status) => ({
             value: status,
-            label: status,
+            label: PERMISO_STATUS_LABELS[status],
           }))}
         />
-      </div>
-
-      <TableToolbar
-        title={`Solicitudes (${data.length})`}
-        onCreated={() => {
-          setEditingItem(undefined);
-          setIsDrawerOpen(true);
-        }}
-        actionLabel="Nueva Solicitud"
-      />
+      </FilterBar>
 
       <PermisosTable
         data={data}
@@ -153,8 +160,9 @@ export const PermisosPage = () => {
         isOpen={!!deleteId}
         onClose={() => setDeleteId(null)}
         onConfirm={handleDelete}
-        title="Cancelar Solicitud"
-        message="¿Estás seguro de eliminar esta solicitud?"
+        title="Eliminar solicitud"
+        message="Se eliminará esta solicitud. No se puede deshacer."
+        confirmText="Eliminar"
         isDestructive
       />
     </div>

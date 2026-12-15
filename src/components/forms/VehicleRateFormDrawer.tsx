@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Drawer } from "./Drawer";
-import { InputField, SelectField } from "./FormFields";
+import { Drawer, FormActions } from "./Drawer";
+import { FieldHint, InputField, SelectField } from "./FormFields";
+import { Notice } from "../ui/Notice";
 import {
   MODE_OPTIONS,
   VEHICLE_COMPANY_OPTIONS,
@@ -129,7 +130,7 @@ export const VehicleRateFormDrawer = ({
       dismissible={false}
       isOpen={isOpen}
       onClose={onClose}
-      title={initialValue ? "Editar Tasa de Vehículo" : "Nueva Tasa de Vehículo"}
+      title={initialValue ? "Editar tasa" : "Nueva tasa"}
       width="lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -164,7 +165,7 @@ export const VehicleRateFormDrawer = ({
           />
 
           <SelectField
-            label="Tipo de Vehículo"
+            label="Tipo de vehículo"
             value={formData.vehicleType}
             onChange={(event) =>
               setFormData((current) => ({
@@ -177,7 +178,7 @@ export const VehicleRateFormDrawer = ({
           />
 
           <SelectField
-            label="Origen Específico"
+            label="Origen específico"
             value={formData.origin}
             onChange={(event) =>
               setFormData((current) => ({
@@ -189,7 +190,7 @@ export const VehicleRateFormDrawer = ({
           />
 
           <InputField
-            label="Suma Asegurada Mínima"
+            label="Suma asegurada mínima"
             type="number"
             min={0}
             step="0.01"
@@ -203,7 +204,7 @@ export const VehicleRateFormDrawer = ({
           />
 
           <InputField
-            label="Suma Asegurada Máxima"
+            label="Suma asegurada máxima"
             type="number"
             min={0}
             step="0.01"
@@ -232,30 +233,18 @@ export const VehicleRateFormDrawer = ({
           required
         />
 
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500">
-          Usa el origen y el rango de suma asegurada solo cuando la tasa aplique a
-          una condición específica. Si los dejas vacíos, la tasa funcionará como
-          regla general para ese tipo de vehículo.
-        </div>
+        <FieldHint>
+          Usa el origen y el rango de suma asegurada solo cuando la tasa aplique a una condición
+          específica. Vacíos, la tasa es la regla general para ese tipo de vehículo.
+        </FieldHint>
 
-        {error ? <p className="text-sm text-red-500">{error}</p> : null}
+        {error ? <Notice tone="error">{error}</Notice> : null}
 
-        <div className="flex justify-end gap-3 pt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-slate-600 hover:bg-slate-50"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="rounded-lg bg-primary px-4 py-2 text-white shadow-lg shadow-primary/30 hover:bg-primary-dark disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {isSubmitting ? "Guardando..." : (initialValue ? "Guardar Cambios" : "Crear Tasa")}
-          </button>
-        </div>
+        <FormActions
+          onCancel={onClose}
+          submitLabel={initialValue ? "Guardar cambios" : "Crear tasa"}
+          isSubmitting={isSubmitting}
+        />
       </form>
     </Drawer>
   );

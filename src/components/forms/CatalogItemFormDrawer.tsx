@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
-import { Drawer } from "./Drawer";
-import { InputField, SelectField } from "./FormFields";
+import { Check } from "lucide-react";
+import { Drawer, FormActions } from "./Drawer";
+import { FieldHint, InputField, SelectField } from "./FormFields";
+import { cn } from "../ui/cn";
+import { fieldStyles } from "../ui/styles";
 import { CatalogItem } from "../../types/models";
 
 interface AreaOption {
@@ -89,7 +92,7 @@ export const CatalogItemFormDrawer = ({
 
   return (
     <Drawer dismissible={false} isOpen={isOpen} onClose={onClose} title={title} width="md">
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <InputField
           label="Nombre"
           value={nombre}
@@ -100,12 +103,9 @@ export const CatalogItemFormDrawer = ({
 
         {areaOptions && (
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-700">
-              Área(s)
-              <span className="ml-1 text-xs font-normal text-slate-400">
-                {areaRequired ? "(selecciona una o más)" : "(opcional — vacío = todas las líneas)"}
-              </span>
-            </label>
+            <p className={fieldStyles.label}>
+              Áreas {areaRequired ? "(una o más)" : "(opcional; vacío = todas las líneas)"}
+            </p>
             <div className="flex flex-wrap gap-2">
               {areaOptions.map((opt) => {
                 const checked = areas.includes(opt.value);
@@ -113,20 +113,23 @@ export const CatalogItemFormDrawer = ({
                   <button
                     key={opt.value}
                     type="button"
+                    aria-pressed={checked}
                     onClick={() => toggleArea(opt.value)}
-                    className={`rounded-full border px-3 py-1 text-sm font-medium transition-all ${
+                    className={cn(
+                      "inline-flex h-8 items-center gap-1.5 rounded border px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600",
                       checked
-                        ? "border-primary bg-primary text-white shadow-sm"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-primary/50 hover:bg-primary/5"
-                    }`}
+                        ? "border-primary-600 bg-primary-50 font-medium text-primary-800"
+                        : "border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50",
+                    )}
                   >
+                    {checked ? <Check size={14} /> : null}
                     {opt.label}
                   </button>
                 );
               })}
             </div>
             {blockedByMissingArea && (
-              <p className="mt-1.5 text-xs text-rose-500">
+              <p className={fieldStyles.error}>
                 Selecciona al menos un área.
               </p>
             )}
@@ -142,28 +145,16 @@ export const CatalogItemFormDrawer = ({
               onChange={(e) => setCompania(e.target.value)}
               options={companiaOptions}
             />
-            <p className="-mt-3 text-xs text-slate-400">
-              Déjalo vacío para que el plan aparezca sin importar la compañía elegida.
-            </p>
+            <FieldHint>Déjalo vacío para que el plan aparezca sin importar la compañía elegida.</FieldHint>
           </>
         )}
 
-        <div className="flex justify-end gap-3 pt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-slate-600 hover:bg-slate-50"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting || blockedByMissingArea}
-            className="rounded-lg bg-primary px-4 py-2 text-white shadow-lg shadow-primary/30 hover:bg-primary-dark disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {isSubmitting ? "Guardando..." : (initialData ? "Actualizar" : "Guardar")}
-          </button>
-        </div>
+        <FormActions
+          onCancel={onClose}
+          submitLabel={initialData ? "Guardar cambios" : "Crear"}
+          isSubmitting={isSubmitting}
+          disabled={blockedByMissingArea}
+        />
       </form>
     </Drawer>
   );

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Drawer } from "./Drawer";
-import { InputField, SelectField } from "./FormFields";
+import { Drawer, FormActions, FormSection } from "./Drawer";
+import { CheckboxField, InputField, SelectField } from "./FormFields";
 import {
   StatusArea,
   StatusGestion,
@@ -69,7 +69,7 @@ export const StatusFormDrawer = ({
     }
   };
 
-  const title = initialData ? "Editar Status" : "Nuevo Status";
+  const title = initialData ? "Editar status" : "Nuevo status";
 
   return (
     <Drawer dismissible={false} isOpen={isOpen} onClose={onClose} title={title} width="md">
@@ -109,52 +109,30 @@ export const StatusFormDrawer = ({
           ]}
         />
 
-        <div className="space-y-2 rounded-lg border border-slate-200 p-3">
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              checked={marcaCotizacion}
-              onChange={(event) => setMarcaCotizacion(event.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 accent-primary"
-            />
-            Registrar fecha de cotización al alcanzar este status
-          </label>
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              checked={marcaIngresoCompania}
-              onChange={(event) => setMarcaIngresoCompania(event.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 accent-primary"
-            />
-            Registrar fecha de ingreso a compañía
-          </label>
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input
-              type="checkbox"
-              checked={esCierre}
-              onChange={(event) => setEsCierre(event.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 accent-primary"
-            />
-            Marcar como status de cierre (llena la fecha de cierre automáticamente)
-          </label>
-        </div>
+        <FormSection title="Al llegar a este status">
+          <CheckboxField
+            label="Registrar la fecha de cotización"
+            checked={marcaCotizacion}
+            onChange={(event) => setMarcaCotizacion(event.target.checked)}
+          />
+          <CheckboxField
+            label="Registrar la fecha de ingreso a compañía"
+            checked={marcaIngresoCompania}
+            onChange={(event) => setMarcaIngresoCompania(event.target.checked)}
+          />
+          <CheckboxField
+            label="Cerrar la gestión"
+            hint="Llena la fecha de cierre automáticamente."
+            checked={esCierre}
+            onChange={(event) => setEsCierre(event.target.checked)}
+          />
+        </FormSection>
 
-        <div className="flex justify-end gap-3 pt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-slate-600 hover:bg-slate-50"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="rounded-lg bg-primary px-4 py-2 text-white shadow-lg shadow-primary/30 hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isSubmitting ? "Guardando..." : initialData ? "Actualizar Status" : "Guardar Status"}
-          </button>
-        </div>
+        <FormActions
+          onCancel={onClose}
+          submitLabel={initialData ? "Guardar cambios" : "Crear status"}
+          isSubmitting={isSubmitting}
+        />
       </form>
     </Drawer>
   );

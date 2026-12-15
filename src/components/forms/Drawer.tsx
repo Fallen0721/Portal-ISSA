@@ -153,6 +153,28 @@ export const DrawerFooter = ({ children }: { children: React.ReactNode }) => (
   </>
 );
 
+/** Cancelar y guardar, al pie de un formulario dentro del Drawer. */
+export const FormActions = ({
+  onCancel,
+  submitLabel,
+  isSubmitting = false,
+  disabled = false,
+}: {
+  onCancel: () => void;
+  submitLabel: string;
+  isSubmitting?: boolean;
+  disabled?: boolean;
+}) => (
+  <DrawerFooter>
+    <button type="button" onClick={onCancel} className={buttonStyles.secondary}>
+      Cancelar
+    </button>
+    <button type="submit" disabled={isSubmitting || disabled} className={buttonStyles.primary}>
+      {isSubmitting ? "Guardando..." : submitLabel}
+    </button>
+  </DrawerFooter>
+);
+
 /** Grupo de campos con título dentro de un formulario. */
 export const FormSection = ({
   title,
@@ -161,9 +183,9 @@ export const FormSection = ({
   title: string;
   children: React.ReactNode;
 }) => (
-  <fieldset className="min-w-0 space-y-4 border-t border-slate-200 pt-4 first-of-type:border-t-0 first-of-type:pt-0">
+  <fieldset className="min-w-0 space-y-4 border-t border-slate-200 pt-5 first-of-type:border-t-0 first-of-type:pt-0">
     <legend className="sr-only">{title}</legend>
-    <p aria-hidden className="text-[14px] font-semibold leading-[18px] tracking-[0.16px] text-slate-900">
+    <p aria-hidden className="!mt-0 text-[14px] font-semibold leading-[18px] tracking-[0.16px] text-slate-900">
       {title}
     </p>
     {children}

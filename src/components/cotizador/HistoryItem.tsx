@@ -5,22 +5,12 @@ import {
   Send,
   Trash2,
 } from "lucide-react";
-import { clsx } from "clsx";
 import { format, parseISO } from "date-fns";
 import { Cotizacion } from "../../types/models";
 import { getPlanById, calculateTripDays, formatUSD } from "./helpers";
 import { statusConfig } from "./constants";
-
-const StatusBadge = ({ status }: { status: Cotizacion["status"] }) => (
-  <span
-    className={clsx(
-      "inline-flex rounded-full px-2.5 py-1 text-xs font-semibold",
-      statusConfig[status].className,
-    )}
-  >
-    {statusConfig[status].label}
-  </span>
-);
+import { StatusText } from "../ui/StatusText";
+import { buttonStyles, surface } from "../ui/styles";
 
 interface HistoryItemProps {
   quote: Cotizacion;
@@ -45,104 +35,83 @@ export const HistoryItem = ({
     [...quote.quotes].sort((a, b) => a.price - b.price)[0];
   const tripDays = calculateTripDays(quote.formData);
 
+  const status = statusConfig[quote.status];
+
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-lg font-bold text-slate-900">
-              {quote.formData.fullName}
-            </h3>
-            <StatusBadge status={quote.status} />
+    <article className={surface}>
+      <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h3 className="text-[14px] font-semibold leading-5 text-slate-900">{quote.formData.fullName}</h3>
+            <StatusText kind={status.kind} tone={status.tone} className="text-[13px]">
+              {status.label}
+            </StatusText>
           </div>
-          <p className="text-sm text-slate-500">
-            {selectedPlan?.name || quote.selectedPlanId} | {quote.formData.destination} |{" "}
-            {tripDays} dias
-          </p>
-          <p className="text-xs text-slate-400">
+          <p className="mt-0.5 text-[12px] leading-4 text-slate-500">
             Actualizada el {format(parseISO(quote.updatedAt), "dd/MM/yyyy HH:mm")}
           </p>
         </div>
-
-        <div className="text-left md:text-right">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Mejor opción
+        <div className="sm:text-right">
+          <p className="text-[20px] leading-6 text-slate-900 tabular-nums">
+            {recommendedQuote ? formatUSD(recommendedQuote.price) : "—"}
           </p>
-          <p className="text-2xl font-black text-primary">
-            {recommendedQuote ? formatUSD(recommendedQuote.price) : "--"}
-          </p>
-          <p className="text-sm text-slate-500">
+          <p className="text-[12px] leading-4 text-slate-500">
             {recommendedQuote
-              ? `${recommendedQuote.provider} - ${recommendedQuote.productName}`
+              ? `Mejor opción: ${recommendedQuote.provider} · ${recommendedQuote.productName}`
               : "Sin recomendación"}
           </p>
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-3 text-sm text-slate-600 md:grid-cols-3">
-        <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
-          <p className="font-medium text-slate-800">Viaje</p>
-          <p>
-            {format(parseISO(quote.formData.departureDate), "dd/MM/yyyy")} -{" "}
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 px-4 py-3 text-[14px] leading-5 text-slate-800 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <dt className="text-[12px] leading-4 text-slate-500">Plan</dt>
+          <dd>{selectedPlan?.name || quote.selectedPlanId}</dd>
+        </div>
+        <div>
+          <dt className="text-[12px] leading-4 text-slate-500">Destino</dt>
+          <dd>{quote.formData.destination}</dd>
+        </div>
+        <div>
+          <dt className="text-[12px] leading-4 text-slate-500">Viaje</dt>
+          <dd className="tabular-nums">
+            {format(parseISO(quote.formData.departureDate), "dd/MM/yyyy")} –{" "}
             {format(parseISO(quote.formData.returnDate), "dd/MM/yyyy")}
-          </p>
+            <span className="text-slate-500"> · {tripDays} días</span>
+          </dd>
         </div>
-        <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
-          <p className="font-medium text-slate-800">Contacto</p>
-          <p>{quote.formData.email}</p>
-          <p>{quote.formData.phone}</p>
+        <div className="min-w-0">
+          <dt className="text-[12px] leading-4 text-slate-500">Contacto</dt>
+          <dd className="[overflow-wrap:anywhere]">{quote.formData.email}</dd>
+          <dd className="tabular-nums">{quote.formData.phone}</dd>
         </div>
-        <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
-          <p className="font-medium text-slate-800">Destino</p>
-          <p>{quote.formData.destination}</p>
-        </div>
-      </div>
+      </dl>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => onOpen(quote)}
-          className="btn btn-secondary inline-flex items-center gap-2"
-        >
-          <FolderOpen size={16} />
+      <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 px-4 py-2.5">
+        <button type="button" onClick={() => onOpen(quote)} className={buttonStyles.secondary}>
+          <FolderOpen size={15} />
           Reabrir
         </button>
-        <button
-          type="button"
-          onClick={() => onDownload(quote)}
-          className="btn btn-secondary inline-flex items-center gap-2"
-        >
-          <FileDown size={16} />
+        <button type="button" onClick={() => onDownload(quote)} className={buttonStyles.secondary}>
+          <FileDown size={15} />
           PDF
         </button>
         {quote.status !== "en_seguimiento" && quote.status !== "convertida" && (
-          <button
-            type="button"
-            onClick={() => onMarkFollowUp(quote)}
-            className="btn btn-secondary inline-flex items-center gap-2"
-          >
-            <RefreshCcw size={16} />
+          <button type="button" onClick={() => onMarkFollowUp(quote)} className={buttonStyles.secondary}>
+            <RefreshCcw size={15} />
             Seguimiento
           </button>
         )}
-        {!quote.convertedVentaId && quote.status !== "descartada" && (
-          <button
-            type="button"
-            onClick={() => onConvert(quote)}
-            className="btn btn-primary inline-flex items-center gap-2"
-          >
-            <Send size={16} />
-            Convertir a Venta
+        {quote.status !== "descartada" && quote.status !== "convertida" && (
+          <button type="button" onClick={() => onDiscard(quote)} className={buttonStyles.dangerOutline}>
+            <Trash2 size={15} />
+            Descartar
           </button>
         )}
-        {quote.status !== "descartada" && quote.status !== "convertida" && (
-          <button
-            type="button"
-            onClick={() => onDiscard(quote)}
-            className="btn btn-secondary inline-flex items-center gap-2 text-rose-600"
-          >
-            <Trash2 size={16} />
-            Descartar
+        {!quote.convertedVentaId && quote.status !== "descartada" && (
+          <button type="button" onClick={() => onConvert(quote)} className={`${buttonStyles.primary} sm:ml-auto`}>
+            <Send size={15} />
+            Convertir a venta
           </button>
         )}
       </div>

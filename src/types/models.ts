@@ -389,6 +389,20 @@ export enum PermisoStatus {
   CANCELADO = "CANCELADO",
 }
 
+export const PERMISO_STATUS_LABELS: Record<PermisoStatus, string> = {
+  [PermisoStatus.SOLICITADO]: "Solicitado",
+  [PermisoStatus.APROBADO]: "Aprobado",
+  [PermisoStatus.RECHAZADO]: "Rechazado",
+  [PermisoStatus.CANCELADO]: "Cancelado",
+};
+
+export const PERMISO_TIPO_LABELS: Record<PermisoTipo, string> = {
+  [PermisoTipo.PERMISO]: "Permiso",
+  [PermisoTipo.VACACIONES]: "Vacaciones",
+  [PermisoTipo.INCAPACIDAD]: "Incapacidad",
+  [PermisoTipo.OTRO]: "Otro",
+};
+
 export interface PermisoLaboral {
   id: string;
   empleado: string;

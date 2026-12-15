@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
-import { Check, FileDown, Plus, RefreshCcw, Trash2 } from "lucide-react";
-import { clsx } from "clsx";
-import { InputField, SelectField } from "../forms/FormFields";
+import { Check, FileDown, Plus, Trash2 } from "lucide-react";
+import { CheckboxField, InputField, SelectField } from "../forms/FormFields";
+import { EmptyNotice } from "../ui/EmptyNotice";
+import { Notice } from "../ui/Notice";
+import { Section } from "../ui/Section";
+import { SegmentedControl } from "../ui/SegmentedControl";
+import { StatusText } from "../ui/StatusText";
+import { cn } from "../ui/cn";
+import { buttonStyles, fieldStyles, tableStyles } from "../ui/styles";
 import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast";
 import { formatCurrency, formatNumber } from "../../utils/format";
@@ -456,196 +462,39 @@ export const VehicleComparisonModule = ({
     toast("PDF descargado", "success");
   };
 
+  const resumen = [
+    { label: "Modalidad", value: mode === "individual" ? "Individual" : "Colectivo" },
+    { label: "Vehículos", value: formatNumber(scopedVehicles.length) },
+    { label: "Valor asegurado", value: formatCurrency(totalInsuredValue, "L") },
+    {
+      label: `Aseguradoras (${formatNumber(configuredProviders.length)})`,
+      value:
+        configuredProviders.map((provider) => VEHICLE_COMPANY_LABELS[provider.id]).join(", ") ||
+        "Ninguna seleccionada",
+    },
+  ];
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-        <div className="space-y-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="space-y-4">
+    <div className="space-y-4">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0 space-y-4">
+          <Section title="Datos de la cotización" bodyClassName="space-y-5 p-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-                Modalidad
+              <p className={fieldStyles.label}>Modalidad</p>
+              <SegmentedControl
+                ariaLabel="Modalidad"
+                options={MODE_OPTIONS}
+                value={mode}
+                onChange={handleModeChange}
+              />
+              <p className={fieldStyles.hint}>
+                {MODE_OPTIONS.find((option) => option.value === mode)?.description}
               </p>
-              <div className="mt-3 grid gap-3 md:grid-cols-2">
-                {MODE_OPTIONS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => handleModeChange(option.value)}
-                    className={clsx(
-                      "rounded-2xl border p-4 text-left transition-colors",
-                      mode === option.value
-                        ? "border-primary bg-primary/5"
-                        : "border-slate-200 hover:border-slate-300 hover:bg-slate-50",
-                    )}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="text-lg font-bold text-slate-900">
-                        {option.label}
-                      </p>
-                      <span
-                        className={clsx(
-                          "rounded-full px-2.5 py-1 text-xs font-semibold",
-                          mode === option.value
-                            ? "bg-primary text-white"
-                            : "bg-slate-100 text-slate-500",
-                        )}
-                      >
-                        {mode === option.value ? "Activo" : "Disponible"}
-                      </span>
-                    </div>
-                    <p className="mt-2 text-sm leading-6 text-slate-600">
-                      {option.description}
-                    </p>
-                  </button>
-                ))}
-              </div>
             </div>
 
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-                  Compañías a cotizar
-                </p>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={selectAllCompanies}
-                    disabled={availableProviders.length === 0}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Check size={13} />
-                    Todas
-                  </button>
-                  {selectedCompanyIds.length > 0 ? (
-                    <button
-                      type="button"
-                      onClick={clearCompanies}
-                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
-                    >
-                      Limpiar
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-
-              {availableProviders.length === 0 ? (
-                <p className="mt-3 rounded-2xl border border-dashed border-slate-200 px-4 py-3 text-sm text-slate-500">
-                  No hay compañías con tasas configuradas para esta modalidad.
-                </p>
-              ) : (
-                <>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {availableProviders.map((provider) => {
-                      const isSelected = selectedCompanyIds.includes(
-                        provider.id,
-                      );
-                      return (
-                        <button
-                          key={provider.id}
-                          type="button"
-                          onClick={() => toggleCompany(provider.id)}
-                          aria-pressed={isSelected}
-                          className={clsx(
-                            "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
-                            isSelected
-                              ? "border-primary bg-primary text-white"
-                              : "border-slate-200 bg-white text-slate-600 hover:border-primary/30 hover:text-primary",
-                          )}
-                        >
-                          <span
-                            className={clsx(
-                              "flex h-4 w-4 items-center justify-center rounded-full border",
-                              isSelected
-                                ? "border-white bg-white/20"
-                                : "border-slate-300",
-                            )}
-                          >
-                            {isSelected ? <Check size={12} /> : null}
-                          </span>
-                          {VEHICLE_COMPANY_LABELS[provider.id]}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="mt-2 text-xs text-slate-400">
-                    {selectedCompanyIds.length === 0
-                      ? "Selecciona las compañías que quieras incluir en el comparativo."
-                      : `${selectedCompanyIds.length} de ${availableProviders.length} compañía(s) seleccionada(s).`}
-                  </p>
-                </>
-              )}
-            </div>
-
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
-              <label className="flex cursor-pointer items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={hasClaimsIncrease}
-                  onChange={(event) => {
-                    setHasClaimsIncrease(event.target.checked);
-                    setHasGenerated(false);
-                  }}
-                  className="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary"
-                />
-                <span>
-                  <p className="text-sm font-semibold text-slate-900">
-                    Esta cotización incluye incremento por siniestralidad
-                  </p>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">
-                    Marca esta opcion cuando el cliente renueva con una
-                    aseguradora que le subio la tasa por siniestralidad y
-                    quieres comparar ese incremento contra otra cotizacion
-                    nueva, todo en un solo cuadro.
-                  </p>
-                </span>
-              </label>
-
-              {hasClaimsIncrease && (
-                <>
-                  {selectedCompanyIds.length === 0 ? (
-                    <p className="mt-3 rounded-xl border border-dashed border-amber-300 bg-white px-3 py-2 text-xs text-amber-700">
-                      Selecciona primero las compañías a cotizar para poder
-                      indicar cual tiene el incremento.
-                    </p>
-                  ) : (
-                    <div className="mt-4 grid gap-4 md:grid-cols-2">
-                      <SelectField
-                        label="Aseguradora con incremento"
-                        value={claimsIncreaseCompanyId}
-                        onChange={(event) => {
-                          setClaimsIncreaseCompanyId(
-                            event.target.value as VehicleCompanyId | "",
-                          );
-                          setHasGenerated(false);
-                        }}
-                        options={selectedCompanyIds.map((id) => ({
-                          value: id,
-                          label: VEHICLE_COMPANY_LABELS[id],
-                        }))}
-                      />
-                      <InputField
-                        label="Incremento (%)"
-                        type="number"
-                        min={0}
-                        step="0.01"
-                        placeholder="Ej. 20"
-                        value={claimsIncreasePercentage}
-                        onChange={(event) => {
-                          setClaimsIncreasePercentage(event.target.value);
-                          setHasGenerated(false);
-                        }}
-                      />
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="max-w-md">
               <InputField
-                label={
-                  mode === "individual" ? "Asegurado" : "Cliente / empresa"
-                }
+                label={mode === "individual" ? "Asegurado" : "Cliente / empresa"}
                 value={customerName}
                 onChange={(event) => {
                   setCustomerName(event.target.value);
@@ -657,438 +506,343 @@ export const VehicleComparisonModule = ({
                 error={errors.customerName}
                 required
               />
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-                  Resumen rapido
+            </div>
+
+            <div>
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-[12px] leading-4 tracking-[0.32px] text-slate-600">
+                  Compañías a cotizar
+                  {selectedCompanyIds.length > 0
+                    ? ` (${selectedCompanyIds.length} de ${availableProviders.length})`
+                    : ""}
                 </p>
-                <div className="mt-3 space-y-2 text-sm text-slate-600">
-                  <p>
-                    Vehiculos:{" "}
-                    <span className="font-semibold text-slate-900">
-                      {formatNumber(scopedVehicles.length)}
-                    </span>
-                  </p>
-                  <p>
-                    Valor asegurado:{" "}
-                    <span className="font-semibold text-slate-900">
-                      {formatCurrency(totalInsuredValue, "L")}
-                    </span>
-                  </p>
+                <div className="flex items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={selectAllCompanies}
+                    disabled={availableProviders.length === 0}
+                    className={buttonStyles.link}
+                  >
+                    Todas
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearCompanies}
+                    disabled={selectedCompanyIds.length === 0}
+                    className={buttonStyles.link}
+                  >
+                    Ninguna
+                  </button>
                 </div>
               </div>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              {/* <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-                  Vehiculos
+              {availableProviders.length === 0 ? (
+                <p className="text-[13px] leading-5 text-slate-500">
+                  {ratesLoading
+                    ? "Cargando tasas..."
+                    : "No hay compañías con tasas configuradas para esta modalidad."}
                 </p>
-                <h2 className="mt-1 text-xl font-bold text-slate-900">
-                  {mode === "individual"
-                    ? " "
-                    : "Flota a cotizar"}
-                </h2>
-              </div> */}
-
-              {mode === "colectivo" && (
-                <button
-                  type="button"
-                  onClick={handleAddVehicle}
-                  className="btn btn-secondary inline-flex items-center justify-center gap-2"
-                >
-                  <Plus size={16} />
-                  Agregar vehiculo
-                </button>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {availableProviders.map((provider) => {
+                    const isSelected = selectedCompanyIds.includes(provider.id);
+                    return (
+                      <button
+                        key={provider.id}
+                        type="button"
+                        onClick={() => toggleCompany(provider.id)}
+                        aria-pressed={isSelected}
+                        className={cn(
+                          "inline-flex h-8 items-center gap-1.5 rounded border px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600",
+                          isSelected
+                            ? "border-primary-600 bg-primary-50 font-medium text-primary-800"
+                            : "border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-50",
+                        )}
+                      >
+                        {isSelected ? <Check size={14} /> : null}
+                        {VEHICLE_COMPANY_LABELS[provider.id]}
+                      </button>
+                    );
+                  })}
+                </div>
               )}
             </div>
 
-            <div className="space-y-4">
-              {scopedVehicles.map((vehicle, index) => (
-                <article
-                  key={vehicle.id}
-                  className="rounded-3xl border border-slate-200 bg-slate-50/80 p-4"
-                >
-                  <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-                        {mode === "individual"
-                          ? "Vehiculo"
-                          : `Vehiculo ${index + 1}`}
-                      </p>
-                      <p className="mt-1 text-lg font-bold text-slate-900">
-                        {vehicle.brand.trim() || vehicle.model.trim()
-                          ? `${vehicle.brand || "Marca"} ${vehicle.model || "Modelo"}`
-                          : "Completa la informacion del vehiculo"}
-                      </p>
-                    </div>
+            <div className="border-t border-slate-200 pt-4">
+              <CheckboxField
+                label="Incluir incremento por siniestralidad"
+                hint="Para comparar una renovación cuya aseguradora subió la tasa contra una cotización nueva, en un solo cuadro."
+                checked={hasClaimsIncrease}
+                onChange={(event) => {
+                  setHasClaimsIncrease(event.target.checked);
+                  setHasGenerated(false);
+                }}
+              />
 
-                    {mode === "colectivo" && scopedVehicles.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveVehicle(vehicle.id)}
-                        className="btn btn-secondary inline-flex items-center gap-2 text-rose-600"
-                      >
-                        <Trash2 size={16} />
-                        Quitar
-                      </button>
-                    )}
+              {hasClaimsIncrease &&
+                (selectedCompanyIds.length === 0 ? (
+                  <div className="mt-3">
+                    <Notice tone="warning">
+                      Selecciona primero las compañías a cotizar para indicar cuál tiene el incremento.
+                    </Notice>
                   </div>
-
-                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                ) : (
+                  <div className="mt-3 grid max-w-xl gap-4 sm:grid-cols-2">
                     <SelectField
-                      label="Agencia o importado"
-                      value={vehicle.origin}
-                      onChange={(event) =>
-                        setVehicleField(
-                          vehicle.id,
-                          "origin",
-                          event.target.value as VehicleEntry["origin"],
-                        )
-                      }
-                      options={VEHICLE_ORIGIN_OPTIONS}
-                      error={errors.vehicles[vehicle.id]?.origin}
+                      label="Aseguradora con incremento"
+                      value={claimsIncreaseCompanyId}
+                      onChange={(event) => {
+                        setClaimsIncreaseCompanyId(event.target.value as VehicleCompanyId | "");
+                        setHasGenerated(false);
+                      }}
+                      options={selectedCompanyIds.map((id) => ({
+                        value: id,
+                        label: VEHICLE_COMPANY_LABELS[id],
+                      }))}
                     />
                     <InputField
-                      label="Marca"
-                      value={vehicle.brand}
-                      onChange={(event) =>
-                        setVehicleField(vehicle.id, "brand", event.target.value)
-                      }
-                      error={errors.vehicles[vehicle.id]?.brand}
-                    />
-                    <SelectField
-                      label="Tipo"
-                      value={vehicle.type}
-                      onChange={(event) =>
-                        setVehicleField(
-                          vehicle.id,
-                          "type",
-                          event.target.value as VehicleEntry["type"],
-                        )
-                      }
-                      options={VEHICLE_TYPE_OPTIONS}
-                      error={errors.vehicles[vehicle.id]?.type}
-                    />
-                    <InputField
-                      label="Modelo"
-                      value={vehicle.model}
-                      onChange={(event) =>
-                        setVehicleField(vehicle.id, "model", event.target.value)
-                      }
-                      error={errors.vehicles[vehicle.id]?.model}
-                    />
-                    <InputField
-                      label="Año"
-                      type="number"
-                      min={1950}
-                      max={currentYear + 1}
-                      value={vehicle.year}
-                      onChange={(event) =>
-                        setVehicleField(vehicle.id, "year", event.target.value)
-                      }
-                      error={errors.vehicles[vehicle.id]?.year}
-                    />
-                    <InputField
-                      label="Valor asegurado"
+                      label="Incremento (%)"
                       type="number"
                       min={0}
                       step="0.01"
-                      value={vehicle.insuredValue}
-                      onChange={(event) =>
-                        setVehicleField(
-                          vehicle.id,
-                          "insuredValue",
-                          event.target.value,
-                        )
-                      }
-                      error={errors.vehicles[vehicle.id]?.insuredValue}
+                      placeholder="Ej. 20"
+                      value={claimsIncreasePercentage}
+                      onChange={(event) => {
+                        setClaimsIncreasePercentage(event.target.value);
+                        setHasGenerated(false);
+                      }}
                     />
                   </div>
-                </article>
-              ))}
+                ))}
             </div>
-          </div>
+          </Section>
 
-          <div className="flex flex-col gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm leading-6 text-slate-500">
-              Las tasas se administran en la pestaña Tasas. Si una aseguradora
-              no tiene configuración para algun tipo de vehiculo, el modulo la
-              marca como no disponible para evitar sumas parciales.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={resetForm}
-                className="btn btn-secondary inline-flex items-center gap-2"
-              >
-                <RefreshCcw size={16} />
-                Limpiar
-              </button>
-              <button
-                type="button"
-                onClick={generateComparison}
-                className="btn btn-primary inline-flex items-center gap-2"
-              >
-                Generar cuadro comparativo
-              </button>
-              <button
-                type="button"
-                onClick={downloadComparisonPdf}
-                className="btn btn-accent inline-flex items-center gap-2"
-              >
-                <FileDown size={16} />
-                Descargar PDF
-              </button>
-            </div>
-          </div>
+          <Section
+            title={mode === "individual" ? "Vehículo" : "Vehículos"}
+            count={mode === "individual" ? undefined : scopedVehicles.length}
+            bodyClassName="divide-y divide-slate-200"
+            actions={
+              mode === "colectivo" ? (
+                <button type="button" onClick={handleAddVehicle} className={buttonStyles.secondary}>
+                  <Plus size={15} />
+                  Agregar vehículo
+                </button>
+              ) : undefined
+            }
+          >
+            {scopedVehicles.map((vehicle, index) => (
+              <div key={vehicle.id} className="p-4">
+                {mode === "colectivo" && (
+                  <div className="mb-3 flex min-h-7 items-center justify-between gap-3">
+                    <p className="min-w-0 text-[14px] leading-5 text-slate-900">
+                      <span className="text-slate-500">{index + 1}.</span>{" "}
+                      {vehicle.brand.trim() || vehicle.model.trim()
+                        ? `${vehicle.brand || "Marca"} ${vehicle.model || "Modelo"}`
+                        : "Vehículo sin datos"}
+                    </p>
+                    {scopedVehicles.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveVehicle(vehicle.id)}
+                        className={buttonStyles.iconDanger}
+                        title="Quitar vehículo"
+                        aria-label={`Quitar vehículo ${index + 1}`}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <SelectField
+                    label="Agencia o importado"
+                    value={vehicle.origin}
+                    onChange={(event) =>
+                      setVehicleField(vehicle.id, "origin", event.target.value as VehicleEntry["origin"])
+                    }
+                    options={VEHICLE_ORIGIN_OPTIONS}
+                    error={errors.vehicles[vehicle.id]?.origin}
+                  />
+                  <InputField
+                    label="Marca"
+                    value={vehicle.brand}
+                    onChange={(event) => setVehicleField(vehicle.id, "brand", event.target.value)}
+                    error={errors.vehicles[vehicle.id]?.brand}
+                  />
+                  <SelectField
+                    label="Tipo"
+                    value={vehicle.type}
+                    onChange={(event) =>
+                      setVehicleField(vehicle.id, "type", event.target.value as VehicleEntry["type"])
+                    }
+                    options={VEHICLE_TYPE_OPTIONS}
+                    error={errors.vehicles[vehicle.id]?.type}
+                  />
+                  <InputField
+                    label="Modelo"
+                    value={vehicle.model}
+                    onChange={(event) => setVehicleField(vehicle.id, "model", event.target.value)}
+                    error={errors.vehicles[vehicle.id]?.model}
+                  />
+                  <InputField
+                    label="Año"
+                    type="number"
+                    min={1950}
+                    max={currentYear + 1}
+                    value={vehicle.year}
+                    onChange={(event) => setVehicleField(vehicle.id, "year", event.target.value)}
+                    error={errors.vehicles[vehicle.id]?.year}
+                  />
+                  <InputField
+                    label="Valor asegurado (L)"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={vehicle.insuredValue}
+                    onChange={(event) => setVehicleField(vehicle.id, "insuredValue", event.target.value)}
+                    error={errors.vehicles[vehicle.id]?.insuredValue}
+                  />
+                </div>
+              </div>
+            ))}
+          </Section>
         </div>
 
-        <aside className="space-y-6">
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-              Vista de salida
-            </p>
-            <h2 className="mt-2 text-2xl font-bold text-slate-900">
-              {hasGenerated ? "Comparativo listo" : "Esperando calculo"}
-            </h2>
-            <p className="mt-3 text-sm leading-6 text-slate-600">
-              {hasGenerated
-                ? "Ya puedes revisar primas, impuestos, gastos de emision y coberturas de referencia."
-                : "Completa la informacion principal y genera el cuadro para ver el comparativo de aseguradoras."}
-            </p>
-
-            <div className="mt-5 grid gap-3">
-              <div className="rounded-2xl bg-slate-50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-                  Modalidad activa
-                </p>
-                <p className="mt-2 text-lg font-bold text-slate-900">
-                  {mode === "individual" ? "Individual" : "Colectivo"}
-                </p>
+        <Section title="Resumen" className="xl:sticky xl:top-28" bodyClassName="p-4">
+          <dl className="space-y-3">
+            {resumen.map(({ label, value }) => (
+              <div key={label}>
+                <dt className="text-[12px] leading-4 tracking-[0.32px] text-slate-600">{label}</dt>
+                <dd className="text-[14px] leading-5 text-slate-900 tabular-nums">{value}</dd>
               </div>
-              <div className="rounded-2xl bg-slate-50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-                  Aseguradoras comparadas
-                </p>
-                <p className="mt-2 text-lg font-bold text-slate-900">
-                  {formatNumber(configuredProviders.length)}
-                </p>
-                <p className="mt-1 text-sm text-slate-500">
-                  {configuredProviders.length > 0
-                    ? configuredProviders
-                        .map((provider) => VEHICLE_COMPANY_LABELS[provider.id])
-                        .join(", ")
-                    : "No hay compañías configuradas para esta modalidad."}
-                </p>
-              </div>
-              <div className="rounded-2xl bg-slate-50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-                  Portafolio asegurado
-                </p>
-                <p className="mt-2 text-lg font-bold text-slate-900">
-                  {formatCurrency(totalInsuredValue, "L")}
-                </p>
-              </div>
-            </div>
+            ))}
+          </dl>
+          <div className="mt-4 grid gap-2 border-t border-slate-200 pt-4">
+            <button type="button" onClick={generateComparison} className={buttonStyles.primary}>
+              Generar cuadro comparativo
+            </button>
+            <button type="button" onClick={downloadComparisonPdf} className={buttonStyles.secondary}>
+              <FileDown size={15} />
+              Descargar PDF
+            </button>
+            <button type="button" onClick={resetForm} className={buttonStyles.ghost}>
+              Limpiar
+            </button>
           </div>
-
-          {/* <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-              Referencia tecnica
-            </p>
-            <div className="mt-3 space-y-3 text-sm leading-6 text-slate-600">
-              <p>ISV aplicado: 15% sobre prima neta.</p>
-              <p>Seguro de ocupantes: 0 en la plantilla base.</p>
-              <p>
-                Gastos de emision:
-                {mode === "individual"
-                  ? " Ficohsa L 350, resto de aseguradoras L 500."
-                  : " no parametrizados en colectivo."}
-              </p>
-              <p>
-                Descuento especial:
-                {mode === "individual"
-                  ? " Ficohsa aplica 4% sobre la prima bruta."
-                  : " no aplica descuento en la hoja colectiva."}
-              </p>
-            </div>
-          </div> */}
-        </aside>
-      </section>
+        </Section>
+      </div>
 
       {hasGenerated && (
         <>
-          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-                  Resultado
-                </p>
-                <h2 className="mt-2 text-2xl font-bold text-slate-900">
-                  Cuadro comparativo para {customerName}
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  {mode === "individual"
-                    ? "Comparativo de primas para un vehiculo individual."
-                    : `Comparativo consolidado para ${formatNumber(scopedVehicles.length)} vehiculos.`}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-6 overflow-x-auto">
-              {comparison.quotes.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-slate-200 px-6 py-14 text-center">
-                  <p className="text-sm font-medium text-slate-600">
-                    No hay aseguradoras configuradas para esta modalidad.
-                  </p>
-                  <p className="mt-2 text-sm text-slate-400">
-                    Crea o ajusta tasas en la pestaña Tasas para habilitar el
-                    comparativo.
-                  </p>
-                </div>
-              ) : (
-                <table className="min-w-full divide-y divide-slate-200 text-left">
-                  <thead className="bg-slate-50">
-                    <tr>
-                      {[
-                        "Aseguradora",
-                        "Prima bruta",
-                        "Descuento",
-                        "Prima neta",
-                        "ISV",
-                        "Gastos emision",
-                        "Total",
-                        "Estado",
-                      ].map((header) => (
-                        <th
-                          key={header}
-                          className="whitespace-nowrap px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500"
-                        >
-                          {header}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {comparison.quotes.map((quote) => (
-                      <tr key={quote.id} className="align-top bg-white">
-                        <td className="px-4 py-4">
-                          <p className="font-semibold text-slate-900">
-                            {quote.name}
+          <Section
+            title={`Cuadro comparativo para ${customerName}`}
+            description={
+              mode === "individual"
+                ? "Comparativo de primas para un vehículo individual."
+                : `Comparativo consolidado para ${formatNumber(scopedVehicles.length)} vehículos.`
+            }
+            bodyClassName="overflow-x-auto"
+          >
+            {comparison.quotes.length === 0 ? (
+              <EmptyNotice
+                title="No hay aseguradoras configuradas para esta modalidad"
+                description="Crea o ajusta tasas en la pestaña Tasas para habilitar el comparativo."
+              />
+            ) : (
+              <table className={tableStyles.table}>
+                <thead>
+                  <tr>
+                    <th className={tableStyles.th}>Aseguradora</th>
+                    {PRIMA_COLUMNS.map((column) => (
+                      <th key={column.label} className={cn(tableStyles.th, "text-right")}>
+                        {column.label}
+                      </th>
+                    ))}
+                    <th className={tableStyles.th}>Estado</th>
+                  </tr>
+                </thead>
+                <tbody className="[&>tr:last-child>td]:border-b-0">
+                  {comparison.quotes.map((quote) => (
+                    <tr key={quote.id} className={tableStyles.row}>
+                      <td className={tableStyles.td}>
+                        <p className="text-slate-900">{quote.name}</p>
+                        {quote.increasedForClaims && (
+                          <p className="text-[12px] leading-4 text-slate-500">
+                            Incluye siniestralidad (+{formatNumber(quote.claimsIncreasePercentage ?? 0)}%)
                           </p>
-                          {quote.increasedForClaims && (
-                            <span className="mt-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
-                              Incluye incremento por siniestralidad (+
-                              {formatNumber(quote.claimsIncreasePercentage ?? 0)}%)
-                            </span>
+                        )}
+                      </td>
+                      {PRIMA_COLUMNS.map((column) => (
+                        <td
+                          key={column.label}
+                          className={cn(
+                            tableStyles.td,
+                            tableStyles.num,
+                            "whitespace-nowrap",
+                            column.label === "Total" && "font-semibold text-slate-900",
+                          )}
+                        >
+                          {quote.supported ? (
+                            formatCurrency(column.value(quote) ?? 0, "L")
+                          ) : (
+                            <span className="text-slate-400">—</span>
                           )}
                         </td>
+                      ))}
+                      <td className={tableStyles.td}>
                         {quote.supported ? (
-                          <>
-                            <td className="whitespace-nowrap px-4 py-4 text-sm text-slate-600">
-                              {formatCurrency(quote.grossPremium ?? 0, "L")}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-4 text-sm text-slate-600">
-                              {formatCurrency(quote.discount, "L")}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-4 text-sm font-semibold text-slate-900">
-                              {formatCurrency(quote.netPremium ?? 0, "L")}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-4 text-sm text-slate-600">
-                              {formatCurrency(quote.tax ?? 0, "L")}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-4 text-sm text-slate-600">
-                              {formatCurrency(quote.emission ?? 0, "L")}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-4 text-sm font-bold text-primary">
-                              {formatCurrency(quote.total ?? 0, "L")}
-                            </td>
-                            <td className="px-4 py-4 text-sm text-emerald-700">
-                              Disponible
-                            </td>
-                          </>
+                          <StatusText kind="full" tone="positive">Disponible</StatusText>
                         ) : (
-                          <>
-                            <td className="px-4 py-4 text-sm text-slate-400">
-                              -
-                            </td>
-                            <td className="px-4 py-4 text-sm text-slate-400">
-                              -
-                            </td>
-                            <td className="px-4 py-4 text-sm text-slate-400">
-                              -
-                            </td>
-                            <td className="px-4 py-4 text-sm text-slate-400">
-                              -
-                            </td>
-                            <td className="px-4 py-4 text-sm text-slate-400">
-                              -
-                            </td>
-                            <td className="px-4 py-4 text-sm text-slate-400">
-                              -
-                            </td>
-                            <td className="px-4 py-4 text-sm text-amber-700">
-                              {quote.unavailableReason}
-                            </td>
-                          </>
+                          <StatusText kind="triangle" tone="critical">{quote.unavailableReason}</StatusText>
                         )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          </section>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Section>
 
-          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-                  Coberturas de referencia
-                </p>
-                {/* <h2 className="mt-2 text-2xl font-bold text-slate-900">
-                  Resumen tomado de la plantilla base
-                </h2> */}
-              </div>
-              <p className="text-sm leading-6 text-slate-500">
-                Estas coberturas replican la referencia visible del archivo
-                Excel para las companias seleccionadas.
-              </p>
-            </div>
-
-            <div className="mt-6 grid gap-6 xl:grid-cols-2">
+          <div
+            className={cn(
+              "grid items-start gap-4",
+              // Con más de tres compañías no caben dos tablas lado a lado.
+              coverageCompanies.length <= 3 && "xl:grid-cols-2",
+            )}
+          >
+            <CoverageTable
+              title="Coberturas principales"
+              rows={baseCoverages}
+              companies={coverageCompanies}
+            />
+            {mode === "individual" ? (
               <CoverageTable
-                title="Coberturas principales"
-                rows={baseCoverages}
+                title="Coberturas especiales"
+                rows={INDIVIDUAL_SPECIAL_COVERAGES}
                 companies={coverageCompanies}
               />
-              {mode === "individual" ? (
-                <CoverageTable
-                  title="Coberturas especiales"
-                  rows={INDIVIDUAL_SPECIAL_COVERAGES}
-                  companies={coverageCompanies}
-                />
-              ) : (
-                <div className="rounded-3xl border border-slate-200 bg-slate-50 p-5">
-                  <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-                    Nota
-                  </p>
-                  <p className="mt-3 text-sm leading-6 text-slate-600">
-                    La hoja colectiva del archivo base solo muestra el bloque
-                    principal de coberturas. Las cotizaciones especiales no
-                    vienen parametrizadas en esa pestana.
-                  </p>
-                </div>
-              )}
-            </div>
-          </section>
+            ) : (
+              <Notice tone="info">
+                En colectivo solo hay coberturas principales; las especiales no están definidas.
+              </Notice>
+            )}
+          </div>
         </>
       )}
     </div>
   );
 };
+
+type VehicleQuote = ReturnType<typeof buildVehicleComparison>["quotes"][number];
+
+const PRIMA_COLUMNS: { label: string; value: (quote: VehicleQuote) => number | null | undefined }[] = [
+  { label: "Prima bruta", value: (quote) => quote.grossPremium },
+  { label: "Descuento", value: (quote) => quote.discount },
+  { label: "Prima neta", value: (quote) => quote.netPremium },
+  { label: "ISV", value: (quote) => quote.tax },
+  { label: "Gastos de emisión", value: (quote) => quote.emission },
+  { label: "Total", value: (quote) => quote.total },
+];
 
 const CoverageTable = ({
   title,
@@ -1099,45 +853,35 @@ const CoverageTable = ({
   rows: CoverageRow[];
   companies: VehicleCompanyId[];
 }) => (
-  <div className="overflow-hidden rounded-3xl border border-slate-200">
-    <div className="border-b border-slate-200 bg-slate-50 px-5 py-4">
-      <p className="text-lg font-bold text-slate-900">{title}</p>
-    </div>
-    <div className="overflow-x-auto">
-      <table className="min-w-full divide-y divide-slate-200 text-left">
-        <thead className="bg-white">
-          <tr>
-            <th className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-              Cobertura
+  <Section title={title} description="Coberturas de referencia" bodyClassName="overflow-x-auto">
+    <table className={tableStyles.table}>
+      <thead>
+        <tr>
+          <th className={tableStyles.th}>Cobertura</th>
+          {companies.map((companyId) => (
+            <th key={companyId} className={cn(tableStyles.th, "text-right")}>
+              {VEHICLE_COMPANY_LABELS[companyId]}
             </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="[&>tr:last-child>td]:border-b-0">
+        {rows.map((row) => (
+          <tr key={row.label} className={tableStyles.row}>
+            <td className={tableStyles.td}>{row.label}</td>
             {companies.map((companyId) => (
-              <th
+              <td
                 key={companyId}
-                className="px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500"
+                className={cn(tableStyles.td, tableStyles.num, "whitespace-nowrap text-slate-900")}
               >
-                {VEHICLE_COMPANY_LABELS[companyId]}
-              </th>
+                {renderCoverageValue(row[companyId])}
+              </td>
             ))}
           </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-200 bg-white">
-          {rows.map((row) => (
-            <tr key={row.label}>
-              <td className="px-4 py-3 text-sm text-slate-600">{row.label}</td>
-              {companies.map((companyId) => (
-                <td
-                  key={companyId}
-                  className="whitespace-nowrap px-4 py-3 text-sm font-medium text-slate-900"
-                >
-                  {renderCoverageValue(row[companyId])}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  </div>
+        ))}
+      </tbody>
+    </table>
+  </Section>
 );
 
 const renderCoverageValue = (value: CoverageValue | undefined) =>

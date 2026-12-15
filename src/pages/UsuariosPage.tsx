@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { UserCheck, UserX } from "lucide-react";
+import { Plus, UserCheck, UserX } from "lucide-react";
 import { DataTable, Column } from "../components/tables/DataTable";
-import { TableToolbar } from "../components/tables/TableToolbar";
-import { RowActions } from "../components/tables/RowActions";
-import { InputField } from "../components/forms/FormFields";
+import { RowActionButton, RowActions } from "../components/tables/RowActions";
+import { TwoLines } from "../components/tables/gestionCells";
+import { SearchFilter, SelectFilter } from "../components/filters/fields";
+import { FilterBar } from "../components/ui/FilterBar";
+import { PageHeader } from "../components/ui/PageHeader";
+import { StatusText } from "../components/ui/StatusText";
+import { buttonStyles } from "../components/ui/styles";
 import { UserFormDrawer } from "../components/forms/UserFormDrawer";
 import { useToast } from "../hooks/useToast";
 import { useAuth } from "../hooks/useAuth";
@@ -108,12 +112,7 @@ export const UsuariosPage = () => {
       {
         header: "Usuario",
         cell: (user) => (
-          <div>
-            <div className="font-medium text-slate-900">{user.name}</div>
-            <div className="text-xs text-slate-500">
-              @{user.username} · {user.email}
-            </div>
-          </div>
+          <TwoLines main={user.name} sub={`${user.username} · ${user.email}`} />
         ),
       },
       {
@@ -131,20 +130,15 @@ export const UsuariosPage = () => {
       {
         header: "Estado",
         cell: (user) => (
-          <span
-            className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-              user.isActive
-                ? "bg-emerald-100 text-emerald-700"
-                : "bg-slate-100 text-slate-600"
-            }`}
-          >
+          <StatusText kind={user.isActive ? "full" : "empty"} tone={user.isActive ? "positive" : "neutral"}>
             {user.isActive ? "Activo" : "Inactivo"}
-          </span>
+          </StatusText>
         ),
       },
       {
         header: "Acciones",
         className: "text-right",
+        stickyEnd: true,
         cell: (user) => (
           <RowActions
             onEdit={() => {
@@ -152,21 +146,11 @@ export const UsuariosPage = () => {
               setIsDrawerOpen(true);
             }}
             customActions={
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  void handleToggleActive(user);
-                }}
-                className={`rounded-lg p-2 transition-colors ${
-                  user.isActive
-                    ? "text-amber-600 hover:bg-amber-50"
-                    : "text-emerald-600 hover:bg-emerald-50"
-                }`}
+              <RowActionButton
+                icon={user.isActive ? UserX : UserCheck}
+                onClick={() => void handleToggleActive(user)}
                 title={user.isActive ? "Desactivar" : "Activar"}
-              >
-                {user.isActive ? <UserX size={16} /> : <UserCheck size={16} />}
-              </button>
+              />
             }
           />
         ),
@@ -175,52 +159,57 @@ export const UsuariosPage = () => {
   }, [canSwitchPortal]);
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-800">Usuarios</h2>
-          <p className="text-sm text-slate-500">
-            Administración de acceso, roles y credenciales.
-          </p>
-        </div>
-        <div className="flex w-full flex-col gap-3 sm:flex-row md:w-auto">
-          {canSwitchPortal && (
-            <label className="text-xs font-medium text-slate-500">
-              Portal
-              <select
-                value={portalFilter}
-                onChange={(event) =>
-                  setPortalFilter(event.target.value as "all" | "issa" | "fia")
-                }
-                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900 outline-none focus:border-primary sm:w-40"
-              >
-                <option value="all">Todos</option>
-                <option value="issa">Portal ISSA</option>
-                <option value="fia">Portal FIA</option>
-              </select>
-            </label>
-          )}
-          <div className="w-full sm:w-80">
-            <InputField
-              label="Buscar usuario"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Nombre, username, correo o rol"
-            />
-          </div>
-        </div>
-      </div>
-
-      <TableToolbar
-        title={`Usuarios (${data.length})`}
-        onCreated={() => {
-          setEditingItem(undefined);
-          setIsDrawerOpen(true);
-        }}
-        actionLabel="Nuevo Usuario"
+    <div className="space-y-4">
+      <PageHeader
+        title="Usuarios"
+        description="Acceso, roles y credenciales"
+        actions={
+          <button
+            type="button"
+            onClick={() => {
+              setEditingItem(undefined);
+              setIsDrawerOpen(true);
+            }}
+            className={buttonStyles.primary}
+          >
+            <Plus size={15} />
+            Nuevo usuario
+          </button>
+        }
       />
 
-      <DataTable data={data} columns={columns} isLoading={loading} />
+      <FilterBar
+        resultLabel={`${data.length} ${data.length === 1 ? "usuario" : "usuarios"}`}
+        onReset={() => {
+          setSearch("");
+          setPortalFilter("all");
+        }}
+        canReset={search !== "" || portalFilter !== "all"}
+      >
+        <SearchFilter
+          value={search}
+          onChange={setSearch}
+          placeholder="Nombre, usuario, correo o rol"
+        />
+        {canSwitchPortal && (
+          <SelectFilter
+            label="Portal"
+            value={portalFilter}
+            onChange={(value) => setPortalFilter(value as "all" | "issa" | "fia")}
+            options={[
+              { value: "issa", label: PORTAL_LABELS.issa },
+              { value: "fia", label: PORTAL_LABELS.fia },
+            ]}
+          />
+        )}
+      </FilterBar>
+
+      <DataTable
+        data={data}
+        columns={columns}
+        isLoading={loading}
+        emptyMessage="No hay usuarios con estos filtros"
+      />
 
       <UserFormDrawer
         isOpen={isDrawerOpen}

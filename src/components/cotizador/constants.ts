@@ -1,3 +1,4 @@
+import type { StatusGlyphKind, StatusTone } from "../ui/StatusText";
 import countries from "i18n-iso-countries";
 import countriesEs from "i18n-iso-countries/langs/es.json";
 import {
@@ -129,26 +130,11 @@ export const travelerTypeLabel: Record<TravelerType, string> = {
 
 export const statusConfig: Record<
   CotizacionStatus,
-  { label: string; className: string }
+  { label: string; kind: StatusGlyphKind; tone: StatusTone }
 > = {
-  borrador: {
-    label: "Borrador",
-    className: "bg-slate-100 text-slate-700",
-  },
-  cotizada: {
-    label: "Cotizada",
-    className: "bg-primary/10 text-primary",
-  },
-  en_seguimiento: {
-    label: "En seguimiento",
-    className: "bg-amber-100 text-amber-700",
-  },
-  convertida: {
-    label: "Convertida",
-    className: "bg-emerald-100 text-emerald-700",
-  },
-  descartada: {
-    label: "Descartada",
-    className: "bg-rose-100 text-rose-700",
-  },
+  borrador: { label: "Borrador", kind: "empty", tone: "neutral" },
+  cotizada: { label: "Cotizada", kind: "half", tone: "info" },
+  en_seguimiento: { label: "En seguimiento", kind: "half", tone: "critical" },
+  convertida: { label: "Convertida", kind: "full", tone: "positive" },
+  descartada: { label: "Descartada", kind: "square", tone: "negative" },
 };

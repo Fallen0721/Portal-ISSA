@@ -1,129 +1,90 @@
 import { useEffect, useState } from "react";
-import { Drawer } from "./Drawer";
-import { InputField, SelectField } from "./FormFields";
-import {
-  ALL_META_TIPOS,
-  AppUser,
-  META_TIPO_LABELS,
-  MetaMensualInput,
-  MetaTipo,
-} from "../../types/models";
-
-const MONTH_NAMES = [
-  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
-];
+import { Drawer, FormActions } from "./Drawer";
+import { FieldHint, InputField, SelectField } from "./FormFields";
+import { Notice } from "../ui/Notice";
+import { AppUser, META_TIPO_LABELS, MetaMensualInput, MetaTipo } from "../../types/models";
+import { monthLabel } from "../../utils/months";
 
 interface MetaFormDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   /** Devuelve false si el guardado falló: el panel queda abierto. */
   onSubmit: (input: MetaMensualInput) => Promise<boolean> | boolean;
-  vendedores: AppUser[];
-  /** Tipos ya asignados al vendedor para este mes/año (para filtrar el dropdown) */
-  tiposYaAsignados: MetaTipo[];
-  preselectedVendedorId?: string;
+  title: string;
+  /** "Vendedor" o "Ejecutivo". */
+  personaLabel: string;
+  tipoLabel: string;
+  vendedor?: AppUser;
+  /** Tipos que aún no tiene asignados para este mes. */
+  tiposDisponibles: MetaTipo[];
+  monedaDe: (tipo: MetaTipo) => "L" | "$";
   mes: number;
   año: number;
 }
+
+const parseOptional = (value: string) => (value.trim() === "" ? null : Number.parseFloat(value));
 
 export const MetaFormDrawer = ({
   isOpen,
   onClose,
   onSubmit,
-  vendedores,
-  tiposYaAsignados,
-  preselectedVendedorId,
+  title,
+  personaLabel,
+  tipoLabel,
+  vendedor,
+  tiposDisponibles,
+  monedaDe,
   mes,
   año,
 }: MetaFormDrawerProps) => {
-  const [vendedorId, setVendedorId] = useState(preselectedVendedorId ?? "");
   const [tipo, setTipo] = useState<MetaTipo | "">("");
   const [manualPercentage, setManualPercentage] = useState("");
   const [manualValue, setManualValue] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const tiposDisponibles = ALL_META_TIPOS.filter(
-    (t) => !tiposYaAsignados.includes(t),
-  );
-
+  // Solo al abrir: si se repitiera en cada render borraría lo que se escribe.
   useEffect(() => {
-    setVendedorId(preselectedVendedorId ?? "");
+    if (!isOpen) return;
     setTipo(tiposDisponibles[0] ?? "");
     setManualPercentage("");
     setManualValue("");
-  }, [isOpen, preselectedVendedorId, tiposDisponibles]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, vendedor?.id]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!vendedorId || !tipo) return;
+    if (!vendedor || !tipo || isSubmitting) return;
+    setIsSubmitting(true);
     const saved = await onSubmit({
-      vendedorId,
+      vendedorId: vendedor.id,
       mes,
       año,
       tipo,
-      manualPercentage:
-        manualPercentage.trim() === ""
-          ? null
-          : Number.parseFloat(manualPercentage),
-      manualValue:
-        manualValue.trim() === "" ? null : Number.parseFloat(manualValue),
+      manualPercentage: parseOptional(manualPercentage),
+      manualValue: parseOptional(manualValue),
     });
+    setIsSubmitting(false);
     if (saved) onClose();
   };
-
-  const vendedorNombre =
-    vendedores.find((v) => v.id === vendedorId)?.name ?? "";
-  const valueLabel =
-    tipo === "directa_cruzada_usd"
-      ? "Valor manual ($)"
-      : "Valor manual (L)";
 
   return (
     <Drawer
       dismissible={false}
       isOpen={isOpen}
       onClose={onClose}
-      title="Asignar Meta"
+      title={title}
+      subtitle={`${personaLabel}: ${vendedor?.name ?? "—"} · ${monthLabel(mes)} ${año}`}
       width="md"
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
-        {/* Info del período */}
-        <div className="rounded-lg bg-slate-50 border border-slate-200 px-4 py-3 text-sm text-slate-700">
-          <span className="font-semibold">Período: </span>
-          {MONTH_NAMES[mes - 1]} {año}
-          {vendedorNombre && (
-            <>
-              {" · "}
-              <span className="font-semibold">Vendedor: </span>
-              {vendedorNombre}
-            </>
-          )}
-        </div>
-
-        {/* Vendedor (solo si no está preseleccionado) */}
-        {!preselectedVendedorId && (
-          <SelectField
-            label="Vendedor"
-            value={vendedorId}
-            onChange={(e) => setVendedorId(e.target.value)}
-            options={vendedores.map((v) => ({ value: v.id, label: v.name }))}
-            required
-          />
-        )}
-
+      <form onSubmit={handleSubmit} className="space-y-4">
         {tiposDisponibles.length === 0 ? (
-          <p className="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-700">
-            Este vendedor ya tiene los 3 tipos de meta asignados para este período.
-          </p>
+          <Notice tone="warning">Ya tiene todas las metas asignadas para este periodo.</Notice>
         ) : (
           <SelectField
-            label="Tipo de Meta"
+            label={tipoLabel}
             value={tipo}
-            onChange={(e) => setTipo(e.target.value as MetaTipo)}
-            options={tiposDisponibles.map((t) => ({
-              value: t,
-              label: META_TIPO_LABELS[t],
-            }))}
+            onChange={(event) => setTipo(event.target.value as MetaTipo)}
+            options={tiposDisponibles.map((t) => ({ value: t, label: META_TIPO_LABELS[t] }))}
             required
           />
         )}
@@ -136,10 +97,10 @@ export const MetaFormDrawer = ({
             step="0.01"
             value={manualPercentage}
             onChange={(event) => setManualPercentage(event.target.value)}
-            placeholder="Ej. 12.5"
+            placeholder="Ej. 100"
           />
           <InputField
-            label={valueLabel}
+            label={`Valor manual (${tipo ? monedaDe(tipo) : "L"})`}
             type="number"
             min="0"
             step="0.01"
@@ -148,27 +109,14 @@ export const MetaFormDrawer = ({
             placeholder="Ej. 15000"
           />
         </div>
+        <FieldHint>Si dejas estos campos vacíos, la meta usa el cálculo automático.</FieldHint>
 
-        <p className="text-xs text-slate-500">
-          Si dejas estos campos vacíos, la meta seguirá usando el cálculo automático.
-        </p>
-
-        <div className="flex justify-end gap-3 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-slate-600 hover:bg-slate-50"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={tiposDisponibles.length === 0 || !tipo}
-            className="rounded-lg bg-primary px-4 py-2 text-white shadow-lg shadow-primary/30 hover:bg-primary-dark disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            Asignar Meta
-          </button>
-        </div>
+        <FormActions
+          onCancel={onClose}
+          submitLabel="Asignar meta"
+          isSubmitting={isSubmitting}
+          disabled={!tipo}
+        />
       </form>
     </Drawer>
   );

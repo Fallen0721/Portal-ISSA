@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
-import { Drawer } from "./Drawer";
-import { InputField, SelectField } from "./FormFields";
+import { Drawer, FormActions } from "./Drawer";
+import { InputField, SelectField, TextAreaField } from "./FormFields";
+import { Notice } from "../ui/Notice";
 import {
+  PERMISO_STATUS_LABELS,
+  PERMISO_TIPO_LABELS,
   PermisoLaboral,
   PermisoMutationInput,
   PermisoTipo,
@@ -105,7 +108,7 @@ export const PermisoFormDrawer = ({
       dismissible={false}
       isOpen={isOpen}
       onClose={onClose}
-      title={initialData ? "Editar Solicitud" : "Nueva Solicitud"}
+      title={initialData ? "Editar solicitud" : "Nueva solicitud"}
       width="md"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -115,7 +118,6 @@ export const PermisoFormDrawer = ({
           onChange={(event) => handleChange("empleado", event.target.value)}
           disabled={!isAdmin}
           maxLength={190}
-          className={!isAdmin ? "opacity-70" : ""}
           required
         />
 
@@ -129,14 +131,14 @@ export const PermisoFormDrawer = ({
         />
 
         <SelectField
-          label="Tipo de Solicitud"
+          label="Tipo de solicitud"
           value={formData.tipo}
           onChange={(event) =>
             handleChange("tipo", event.target.value as PermisoTipo)
           }
           options={Object.values(PermisoTipo).map((tipo) => ({
             value: tipo,
-            label: tipo,
+            label: PERMISO_TIPO_LABELS[tipo],
           }))}
         />
 
@@ -161,26 +163,21 @@ export const PermisoFormDrawer = ({
         </div>
 
         <InputField
-          label="Días (Calculado)"
+          label="Días (calculado)"
           type="number"
           value={formData.dias}
           readOnly
-          className="opacity-70"
+          disabled
         />
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
-            Motivo
-          </label>
-          <textarea
-            className="w-full rounded-lg border border-slate-200 p-2 focus:border-primary focus:ring-1 focus:ring-primary"
-            rows={3}
-            maxLength={5000}
-            value={formData.motivo}
-            onChange={(event) => handleChange("motivo", event.target.value)}
-            required
-          />
-        </div>
+        <TextAreaField
+          label="Motivo"
+          rows={3}
+          maxLength={5000}
+          value={formData.motivo}
+          onChange={(event) => handleChange("motivo", event.target.value)}
+          required
+        />
 
         {isAdmin && (
           <SelectField
@@ -191,33 +188,18 @@ export const PermisoFormDrawer = ({
             }
             options={Object.values(PermisoStatus).map((status) => ({
               value: status,
-              label: status,
+              label: PERMISO_STATUS_LABELS[status],
             }))}
           />
         )}
 
-        {formError && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-            {formError}
-          </p>
-        )}
+        {formError && <Notice tone="error">{formError}</Notice>}
 
-        <div className="flex justify-end gap-3 pt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-slate-600 hover:bg-slate-50"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="rounded-lg bg-primary px-4 py-2 text-white shadow-lg shadow-primary/30 hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isSubmitting ? "Guardando..." : initialData ? "Actualizar" : "Enviar Solicitud"}
-          </button>
-        </div>
+        <FormActions
+          onCancel={onClose}
+          submitLabel={initialData ? "Guardar cambios" : "Enviar solicitud"}
+          isSubmitting={isSubmitting}
+        />
       </form>
     </Drawer>
   );

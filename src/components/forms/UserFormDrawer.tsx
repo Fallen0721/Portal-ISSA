@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Drawer } from "./Drawer";
-import { InputField, SelectField } from "./FormFields";
+import { Drawer, FormActions } from "./Drawer";
+import { CheckboxField, FieldHint, InputField, SelectField } from "./FormFields";
 import {
   AppPortal,
   AppRole,
@@ -130,7 +130,7 @@ export const UserFormDrawer = ({
       dismissible={false}
       isOpen={isOpen}
       onClose={onClose}
-      title={initialData ? "Editar Usuario" : "Nuevo Usuario"}
+      title={initialData ? "Editar usuario" : "Nuevo usuario"}
       width="md"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -149,12 +149,11 @@ export const UserFormDrawer = ({
           required
         />
         <InputField
-          label="Username"
+          label="Nombre de usuario"
           value={formData.username}
           readOnly
-          className="opacity-80"
           placeholder="Se genera automáticamente"
-          title={initialData ? "El username no cambia al editar" : "Si ya existe, se agrega un número al final"}
+          title={initialData ? "El nombre de usuario no cambia al editar" : "Si ya existe, se agrega un número al final"}
           disabled
         />
 
@@ -172,6 +171,7 @@ export const UserFormDrawer = ({
           }
           required={!initialData}
         />
+        <FieldHint>Mínimo 8 caracteres, con letras y números.</FieldHint>
 
         <InputField
           label="Correo"
@@ -208,31 +208,18 @@ export const UserFormDrawer = ({
           }))}
         />
 
-        <label className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-3 text-sm text-slate-700">
-          <input
-            type="checkbox"
-            checked={formData.isActive}
-            onChange={(event) => handleChange("isActive", event.target.checked)}
-          />
-          Usuario activo
-        </label>
+        <CheckboxField
+          label="Usuario activo"
+          hint="Un usuario inactivo no puede iniciar sesión."
+          checked={formData.isActive}
+          onChange={(event) => handleChange("isActive", event.target.checked)}
+        />
 
-        <div className="flex justify-end gap-3 pt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-slate-600 hover:bg-slate-50"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="rounded-lg bg-primary px-4 py-2 text-white shadow-lg shadow-primary/30 hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isSubmitting ? "Guardando..." : initialData ? "Actualizar" : "Crear Usuario"}
-          </button>
-        </div>
+        <FormActions
+          onCancel={onClose}
+          submitLabel={initialData ? "Guardar cambios" : "Crear usuario"}
+          isSubmitting={isSubmitting}
+        />
       </form>
     </Drawer>
   );

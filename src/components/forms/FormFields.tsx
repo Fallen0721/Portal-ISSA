@@ -137,3 +137,25 @@ export const StatusSelectField = ({ value, onChange, groups }: StatusSelectField
     </FieldShell>
   );
 };
+
+/** Casilla con su texto al lado. */
+export const CheckboxField = ({
+  label,
+  hint,
+  ...props
+}: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> & {
+  label: React.ReactNode;
+  hint?: React.ReactNode;
+}) => (
+  <label className="flex cursor-pointer items-start gap-2.5 text-[14px] leading-5 text-slate-800">
+    <input
+      type="checkbox"
+      className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-primary"
+      {...props}
+    />
+    <span className="min-w-0">
+      {label}
+      {hint ? <span className="mt-0.5 block text-[12px] leading-4 text-slate-500">{hint}</span> : null}
+    </span>
+  </label>
+);
