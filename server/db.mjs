@@ -23,6 +23,9 @@ const createConnectionConfig = (withDatabase) => ({
   user: config.mysqlUser,
   password: config.mysqlPassword,
   charset: "utf8mb4",
+  ...(config.mysqlSsl
+    ? { ssl: { rejectUnauthorized: true, ca: config.mysqlSslCa } }
+    : {}),
   ...(withDatabase ? { database: config.mysqlDatabase } : {}),
 });
 
@@ -1469,11 +1472,12 @@ const runMigrations = async () => {
   }
 };
 
-export const initializeDatabase = async () => {
+const createPool = () => {
   pool = mysql.createPool({
     ...createConnectionConfig(true),
     waitForConnections: true,
-    connectionLimit: 10,
+    // En Vercel puede haber varias instancias a la vez: pocas conexiones cada una.
+    connectionLimit: config.isServerless ? 3 : 10,
     namedPlaceholders: true,
     decimalNumbers: true,
   });
@@ -1481,6 +1485,19 @@ export const initializeDatabase = async () => {
   pool.pool.on("connection", (connection) => {
     connection.query("SET time_zone = ?", [config.appUtcOffset]);
   });
+};
+
+/**
+ * Solo conecta, sin crear tablas ni migrar (Vercel): ahí el esquema se prepara
+ * una vez con `npm run db:preparar`, no en cada arranque de la función.
+ */
+export const connectDatabase = async () => {
+  if (!pool) createPool();
+  await pool.query("SELECT 1");
+};
+
+export const initializeDatabase = async () => {
+  createPool();
 
   if (!config.dbBootstrapEnabled) {
     await pool.query("SELECT 1");

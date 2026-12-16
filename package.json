@@ -9,6 +9,7 @@
         "dev:server": "node --watch server/index.mjs",
         "server": "node server/index.mjs",
         "start": "node server/index.mjs",
+        "db:preparar": "node scripts/preparar-base-prueba.mjs",
         "build": "tsc -b && vite build",
         "lint": "eslint .",
         "preview": "vite preview"

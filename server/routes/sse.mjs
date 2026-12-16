@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { config } from "../config.mjs";
 
 export const sseRouter = Router();
 
@@ -19,6 +20,10 @@ export function pushToUser(userId, data) {
 }
 
 sseRouter.get("/", (req, res) => {
+  // Vercel corta las conexiones largas. Con 204 el navegador deja de reconectar;
+  // las notificaciones se siguen cargando al abrir el portal.
+  if (config.isServerless) return res.sendStatus(204);
+
   res.set({
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-cache",

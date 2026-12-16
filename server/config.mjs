@@ -6,10 +6,11 @@ import { fileURLToPath } from "node:url";
 const serverDir = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(serverDir, "..");
 
-const envCandidates = [
-  resolve(projectRoot, ".env"),
-  resolve(serverDir, ".env"),
-];
+// ENV_FILE permite apuntar a otro archivo (p. ej. la base de Vercel) sin tocar
+// el .env de siempre.
+const envCandidates = process.env.ENV_FILE
+  ? [resolve(process.env.ENV_FILE)]
+  : [resolve(projectRoot, ".env"), resolve(serverDir, ".env")];
 
 for (const envPath of envCandidates) {
   if (!existsSync(envPath)) {
@@ -73,6 +74,10 @@ const parseTrustProxy = (value, fallback) => {
 
 const nodeEnv = process.env.NODE_ENV ?? "development";
 
+// Vercel define VERCEL=1. Ahí cada petición la atiende una función que puede
+// apagarse: no hay conexiones permanentes ni archivos estáticos que servir.
+const isServerless = parseBoolean(process.env.VERCEL, false);
+
 // Zona horaria del negocio. Se fija en el proceso para que guardar y leer
 // fechas no dependa de la zona del equipo donde se despliegue: con el servidor
 // en UTC, un "2026-10-20" quedaba como medianoche UTC y el navegador (UTC-6)
@@ -89,6 +94,7 @@ const appUtcOffset = `${offsetMinutes < 0 ? "-" : "+"}${String(Math.floor(offset
 
 export const config = {
   nodeEnv,
+  isServerless,
   appTimeZone,
   appUtcOffset,
   mysqlHost: process.env.MYSQL_HOST ?? "127.0.0.1",
@@ -96,6 +102,10 @@ export const config = {
   mysqlUser: process.env.MYSQL_USER ?? "root",
   mysqlPassword: process.env.MYSQL_PASSWORD ?? "",
   mysqlDatabase: process.env.MYSQL_DATABASE ?? "PortalIssa",
+  // Las bases en la nube exigen conexión cifrada. MYSQL_SSL_CA es el
+  // certificado (texto PEM) cuando el proveedor usa uno propio.
+  mysqlSsl: parseBoolean(process.env.MYSQL_SSL, false),
+  mysqlSslCa: process.env.MYSQL_SSL_CA?.replace(/\\n/g, "\n").trim() || undefined,
   dbBootstrapEnabled: parseBoolean(
     process.env.DB_BOOTSTRAP_ENABLED,
     nodeEnv !== "production",
@@ -106,7 +116,7 @@ export const config = {
   publicIpUrl: process.env.PUBLIC_IP_URL?.trim() ?? "",
   serveStaticFiles: parseBoolean(
     process.env.SERVE_STATIC_FILES,
-    nodeEnv === "production",
+    nodeEnv === "production" && !isServerless,
   ),
   trustProxy: parseTrustProxy(
     process.env.TRUST_PROXY,
@@ -115,7 +125,10 @@ export const config = {
   corsAllowedOrigins: parseList(process.env.CORS_ALLOWED_ORIGINS),
   sessionCookieName: process.env.SESSION_COOKIE_NAME ?? "portal_issa_sid",
   sessionTtlDias: parseNumber(process.env.SESSION_TTL_DIAS, 7),
-  sessionCookieSecure: parseBoolean(process.env.SESSION_COOKIE_SECURE, false),
+  sessionCookieSecure: parseBoolean(
+    process.env.SESSION_COOKIE_SECURE,
+    isServerless,
+  ),
   sessionCookieSameSite: parseSameSite(
     process.env.SESSION_COOKIE_SAME_SITE,
     "lax",
