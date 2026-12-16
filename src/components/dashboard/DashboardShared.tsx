@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Download, Loader2 } from "lucide-react";
-import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast";
 import {
   PeriodItem,
@@ -55,13 +54,6 @@ export const useDashboardFiltros = () => {
 
 export type DashboardFiltros = ReturnType<typeof useDashboardFiltros>;
 
-const getGreeting = () => {
-  const h = new Date().getHours();
-  if (h < 12) return "Buenos días";
-  if (h < 18) return "Buenas tardes";
-  return "Buenas noches";
-};
-
 interface SelectorFiltro {
   value: string;
   onChange: (value: string) => void;
@@ -69,7 +61,7 @@ interface SelectorFiltro {
 }
 
 interface DashboardFrameProps {
-  /** Contexto bajo el saludo ("Riesgos Generales"). */
+  /** Contexto bajo el título ("Riesgos Generales"). */
   description: string;
   /** Selector de línea o sección, junto a las acciones. */
   sectionSelector?: ReactNode;
@@ -90,7 +82,7 @@ interface DashboardFrameProps {
   after?: ReactNode;
 }
 
-/** Saludo, selectores, filtros y descarga en PDF; el reporte va como contenido. */
+/** Título, selectores, filtros y descarga en PDF; el reporte va como contenido. */
 export const DashboardFrame = ({
   description,
   sectionSelector,
@@ -107,7 +99,6 @@ export const DashboardFrame = ({
   children,
   after,
 }: DashboardFrameProps) => {
-  const { user } = useAuth();
   const { toast } = useToast();
   const reportRef = useRef<HTMLDivElement>(null);
   const [exporting, setExporting] = useState(false);
@@ -138,7 +129,7 @@ export const DashboardFrame = ({
   return (
     <div className="space-y-4">
       <PageHeader
-        title={`${getGreeting()}, ${user?.name?.split(" ")[0] ?? "Usuario"}`}
+        title="Dashboard"
         description={description}
         actions={
           <>

@@ -2,7 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { clsx } from "clsx";
 import { useAuth } from "../../hooks/useAuth";
 import { useActiveTabInView } from "../ui/SubNav";
-import { NAV_BY_PORTAL, isNavItemActive } from "./navigation";
+import { HOME_NAV, isNavItemActive, navItemsFor } from "./navigation";
 
 /** Secciones del portal según el rol, bajo la barra superior. */
 export const MainNav = () => {
@@ -10,9 +10,13 @@ export const MainNav = () => {
   const { pathname } = useLocation();
   const ref = useActiveTabInView();
 
-  if (!user) return null;
+  // En el inicio las secciones se muestran como tarjetas.
+  if (!user || pathname === HOME_NAV.to) return null;
 
-  const items = NAV_BY_PORTAL[portal].filter((item) => item.roles.includes(user.role));
+  const items = navItemsFor(portal, user.role).map((item) => ({
+    ...item,
+    active: isNavItemActive(item, pathname),
+  }));
 
   return (
     <div className="shrink-0 border-b border-slate-200 bg-white">
@@ -21,8 +25,8 @@ export const MainNav = () => {
         aria-label="Secciones del portal"
         className="no-scrollbar mx-auto -mb-px flex w-full max-w-[1480px] items-stretch gap-1 overflow-x-auto px-1 sm:px-3"
       >
-        {items.map((item) => {
-          const active = isNavItemActive(item, pathname);
+        {[{ ...HOME_NAV, active: false }, ...items].map((item) => {
+          const { active } = item;
           return (
             <Link
               key={item.to}

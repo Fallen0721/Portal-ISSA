@@ -52,16 +52,3 @@ export const UsersService = {
     });
   },
 };
-
-/**
- * Ruta de aterrizaje tras el login, según el portal y el rol del usuario.
- * `admin` es global y entra al Portal ISSA.
- */
-export const getDefaultRoute = (user: Pick<AppUser, "role" | "portal">) => {
-  if (user.portal === "fia") {
-    return user.role === "fia_comercial" ? "/fia/salud" : "/dashboard";
-  }
-
-  if (user.role === "personas") return "/personas/vida";
-  return "/dashboard"; // admin, comercial, gerente_comercial, daños
-};

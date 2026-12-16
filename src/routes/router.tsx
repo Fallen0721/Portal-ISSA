@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Shell } from "../components/layout/Shell";
 import { RequireAuth } from "../components/auth/RequireAuth";
+import { InicioPage } from "../pages/InicioPage";
 import { DashboardPage } from "../pages/DashboardPage";
 import { VentasPage } from "../pages/VentasPage";
 import { CotizadorPage } from "../pages/CotizadorPage";
@@ -18,14 +19,6 @@ import { GestionFiaVidaPage } from "../pages/fia/GestionFiaVidaPage";
 import { GestionFiaViajePage } from "../pages/fia/GestionFiaViajePage";
 import { OpcionesFiaPage } from "../pages/OpcionesFiaPage";
 import { PermisosPage } from "../pages/PermisosPage";
-import { useAuth } from "../hooks/useAuth";
-import { getDefaultRoute } from "../services/auth.service";
-
-const RoleBasedRedirect = () => {
-  const { user } = useAuth();
-  if (!user) return <Navigate to="/login" replace />;
-  return <Navigate to={getDefaultRoute(user)} replace />;
-};
 
 const FIA_GESTION_ROLES = ["fia_admin", "fia_gerente", "fia_comercial", "admin"] as const;
 
@@ -36,7 +29,7 @@ export const AppRouter = () => {
 
       <Route element={<RequireAuth />}>
         <Route element={<Shell />}>
-          <Route path="/" element={<RoleBasedRedirect />} />
+          <Route path="/" element={<InicioPage />} />
 
           <Route
             element={

@@ -1,11 +1,11 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Loader2, Lock, User } from "lucide-react";
 import { cn } from "../components/ui/cn";
 import { Notice } from "../components/ui/Notice";
+import { BLUEPRINT_STYLE } from "../components/ui/blueprint";
 import { buttonStyles, fieldStyles } from "../components/ui/styles";
 import { useAuth } from "../hooks/useAuth";
-import { getDefaultRoute } from "../services/auth.service";
 
 const CAPABILITIES = [
   "Seguimiento comercial desde el primer contacto hasta el cierre",
@@ -14,19 +14,6 @@ const CAPABILITIES = [
 ];
 
 const iconClass = "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400";
-
-// Retícula fina que se desvanece hacia el texto.
-const GRID_STYLE: CSSProperties = {
-  backgroundImage: [
-    "linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px)",
-    "linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px)",
-    "linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px)",
-    "linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px)",
-  ].join(","),
-  backgroundSize: "24px 24px, 24px 24px, 120px 120px, 120px 120px",
-  WebkitMaskImage: "linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.5) 35%, #000 75%)",
-  maskImage: "linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.5) 35%, #000 75%)",
-};
 
 export const LoginPage = () => {
   const { user, login } = useAuth();
@@ -43,7 +30,7 @@ export const LoginPage = () => {
   }, [location.state]);
 
   if (user) {
-    return <Navigate to={redirectPath ?? getDefaultRoute(user)} replace />;
+    return <Navigate to={redirectPath ?? "/"} replace />;
   }
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -52,8 +39,8 @@ export const LoginPage = () => {
     setSubmitting(true);
 
     try {
-      const nextUser = await login(username, password);
-      navigate(redirectPath ?? getDefaultRoute(nextUser), { replace: true });
+      await login(username, password);
+      navigate(redirectPath ?? "/", { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo iniciar sesión");
     } finally {
@@ -64,7 +51,7 @@ export const LoginPage = () => {
   return (
     <div className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <aside className="relative isolate hidden overflow-hidden bg-shell text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-14">
-        <div aria-hidden className="absolute inset-0 -z-10" style={GRID_STYLE} />
+        <div aria-hidden className="absolute inset-0 -z-10" style={BLUEPRINT_STYLE} />
         <div aria-hidden className="absolute inset-x-0 top-0 flex h-[3px]">
           <span className="flex-1 bg-[#DE5B14]" />
           <span className="flex-1 bg-[#93D500]" />

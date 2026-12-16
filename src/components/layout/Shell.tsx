@@ -31,9 +31,14 @@ export const Shell = () => {
       <ShellBar />
       <MainNav />
       <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[1480px] p-4 sm:p-6">
+        {/* El inicio va a todo el ancho por su banda de bienvenida. */}
+        {pathname === "/" ? (
           <Outlet />
-        </div>
+        ) : (
+          <div className="mx-auto w-full max-w-[1480px] p-4 sm:p-6">
+            <Outlet />
+          </div>
+        )}
       </main>
     </div>
   );

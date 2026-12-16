@@ -1,6 +1,5 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { AppPortal, AppRole } from "../../types/models";
-import { getDefaultRoute } from "../../services/auth.service";
 import { useAuth } from "../../hooks/useAuth";
 
 interface RequireAuthProps {
@@ -26,11 +25,11 @@ export const RequireAuth = ({ allowedRoles, portal }: RequireAuthProps) => {
   }
 
   if (portal && effectivePortal !== portal) {
-    return <Navigate to={getDefaultRoute(user)} replace />;
+    return <Navigate to="/" replace />;
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to={getDefaultRoute(user)} replace />;
+    return <Navigate to="/" replace />;
   }
 
   return <Outlet />;
