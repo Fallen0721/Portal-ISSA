@@ -19,6 +19,7 @@ import { FilterBar } from "../ui/FilterBar";
 import { PageHeader } from "../ui/PageHeader";
 import { buttonStyles } from "../ui/styles";
 import { useAuth } from "../../hooks/useAuth";
+import { useToast } from "../../hooks/useToast.tsx";
 import { toDateKey } from "../../utils/dates";
 import { matchesProducto, productosDe } from "../../utils/commercialWorkflow";
 import type { BitacoraGestionService } from "../../services/bitacoraGestion.service";
@@ -57,6 +58,7 @@ export const GestionModule = ({
   lineaFia,
 }: GestionModuleProps) => {
   const { user } = useAuth();
+  const { toast } = useToast();
   const uid = user?.id ?? "";
   const k = (suffix: string) => `${storageKey}_${suffix}_${uid}`;
 
@@ -167,9 +169,14 @@ export const GestionModule = ({
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    await service.remove(deleteTarget);
-    setDeleteTarget(null);
-    await loadData();
+    try {
+      await service.remove(deleteTarget);
+      await loadData();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "No se pudo eliminar la gestión", "error");
+    } finally {
+      setDeleteTarget(null);
+    }
   };
 
   const openEdit = (item: Gestion) => {
@@ -286,6 +293,7 @@ export const GestionModule = ({
         titleLabel={formLabel ?? title}
         lineaFia={lineaFia}
         autoNewCotizacion={autoNewCotizacion}
+        onCotizacionesSaved={() => void loadData()}
       />
 
       <GestionDetailDrawer

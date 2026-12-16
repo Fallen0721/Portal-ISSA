@@ -54,6 +54,8 @@ interface GestionFormDrawerProps {
   lineaFia?: "salud" | "vida" | "viaje";
   /** Abre directamente una cotización nueva con otra compañía (solo ISSA). */
   autoNewCotizacion?: boolean;
+  /** Las cotizaciones cambiaron desde el panel (se guardan al momento). */
+  onCotizacionesSaved?: () => void;
 }
 
 const PRODUCTO_DETALLE_INDEXADO = ["NASDAQ", "S&P 500"];
@@ -135,12 +137,15 @@ export const GestionFormDrawer = ({
   titleLabel,
   lineaFia,
   autoNewCotizacion = false,
+  onCotizacionesSaved,
 }: GestionFormDrawerProps) => {
   // Portal ISSA: prospectos sin producto/compañía y fecha de prospecto
   // editable. Las cotizaciones por compañía aplican a ISSA y FIA.
   const prospectMode = !lineaFia;
   const cotizacionesService = COTIZACIONES_SERVICES[productArea];
   const [companiaElegida, setCompaniaElegida] = useState<string | null>(null);
+  // ISSA: con cotizaciones registradas, la compañía se maneja en ellas.
+  const [conCotizaciones, setConCotizaciones] = useState(false);
   const { user } = useAuth();
   const isElevated =
     user?.role === "admin" ||
@@ -209,6 +214,7 @@ export const GestionFormDrawer = ({
     if (!isOpen) return;
     setFormError("");
     setCompaniaElegida(null);
+    setConCotizaciones(false);
     if (initialData) {
       setFormData({
         no: initialData.no,
@@ -402,6 +408,8 @@ export const GestionFormDrawer = ({
             productoLabel={filterProductoByCompania ? "Plan" : "Producto"}
             canEdit
             resultado={initialData.resultadoComercial}
+            cotizada={Boolean(initialData.fechaCotizacion)}
+            onSaved={onCotizacionesSaved}
             autoOpenNew={autoNewCotizacion}
             defaults={{
               asegurado: formData.asegurado,
@@ -414,22 +422,34 @@ export const GestionFormDrawer = ({
             onChange={(list) => {
               const elegida = list.find((item) => item.elegida);
               setCompaniaElegida(elegida?.compania ?? null);
-              if (elegida) {
-                setFormData((current) => ({
+              setConCotizaciones(prospectMode && list.length > 0);
+              // ISSA: la gestión refleja la elegida o la única que tiene. FIA,
+              // solo la elegida.
+              const principal = elegida ?? (prospectMode && list.length === 1 ? list[0] : null);
+              setFormData((current) => {
+                const fuente =
+                  principal ??
+                  (prospectMode &&
+                  list.length > 0 &&
+                  !list.some((item) => item.compania === current.compania)
+                    ? list[0]
+                    : null);
+                if (!fuente) return current;
+                return {
                   ...current,
-                  compania: elegida.compania,
-                  producto: elegida.producto ?? current.producto,
+                  compania: fuente.compania,
+                  producto: fuente.producto ?? current.producto,
                   // FIA Vida: el detalle (Índice/Plazo) depende del producto.
-                  ...(lineaFia === "vida" && (elegida.producto ?? current.producto) !== current.producto
+                  ...(lineaFia === "vida" && (fuente.producto ?? current.producto) !== current.producto
                     ? { productoDetalle: null }
                     : {}),
-                  moneda: elegida.moneda,
-                  sumaAsegurada: elegida.sumaAsegurada ?? current.sumaAsegurada,
+                  moneda: fuente.moneda,
+                  sumaAsegurada: fuente.sumaAsegurada ?? current.sumaAsegurada,
                   ...(isVida
-                    ? { primaBasica: elegida.prima ?? current.primaBasica }
-                    : { primaNeta: elegida.prima ?? current.primaNeta }),
-                }));
-              }
+                    ? { primaBasica: fuente.prima ?? current.primaBasica }
+                    : { primaNeta: fuente.prima ?? current.primaNeta }),
+                };
+              });
             }}
           />
         )}
@@ -545,7 +565,7 @@ export const GestionFormDrawer = ({
               onChange={(e) => handleChange("compania", e.target.value)}
               options={withCurrent(toOptions(companias), formData.compania)}
               required={!prospectMode}
-              disabled={Boolean(companiaElegida)}
+              disabled={Boolean(companiaElegida) || conCotizaciones}
             />
             <SelectField
               label="Canal"
@@ -558,8 +578,10 @@ export const GestionFormDrawer = ({
           {prospectMode && (
             <FieldHint>
               {companiaElegida
-                ? `Compañía y producto vienen de la cotización elegida (${companiaElegida}).`
-                : "Producto y compañía son opcionales mientras es prospecto; se piden al pasar a cotización."}
+                ? `Compañía y producto vienen de la cotización elegida (${companiaElegida}). Para corregirlos, edita esa cotización.`
+                : conCotizaciones
+                  ? "La compañía se cambia en las cotizaciones de arriba."
+                  : "Producto y compañía son opcionales mientras es prospecto; se piden al pasar a cotización."}
             </FieldHint>
           )}
 

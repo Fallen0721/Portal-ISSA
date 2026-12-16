@@ -4,6 +4,7 @@ import { RequireAuth } from "../components/auth/RequireAuth";
 import { InicioPage } from "../pages/InicioPage";
 import { DashboardPage } from "../pages/DashboardPage";
 import { VentasPage } from "../pages/VentasPage";
+import { CotizacionesPage } from "../pages/CotizacionesPage";
 import { CotizadorPage } from "../pages/CotizadorPage";
 import { LoginPage } from "../pages/LoginPage";
 import { UsuariosPage } from "../pages/UsuariosPage";
@@ -75,6 +76,17 @@ export const AppRouter = () => {
               }
             >
               <Route path="/ventas" element={<VentasPage />} />
+            </Route>
+
+            {/* Cada rol ve las cotizaciones de sus líneas (lo decide el API). */}
+            <Route
+              element={
+                <RequireAuth
+                  allowedRoles={["admin", "comercial", "gerente_comercial", "personas", "daños"]}
+                />
+              }
+            >
+              <Route path="/cotizaciones" element={<CotizacionesPage />} />
             </Route>
 
             <Route element={<RequireAuth allowedRoles={["admin"]} />}>

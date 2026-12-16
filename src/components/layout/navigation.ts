@@ -1,4 +1,5 @@
 import {
+  Building2,
   Calculator,
   CalendarDays,
   Car,
@@ -65,6 +66,14 @@ export const NAV_BY_PORTAL: Record<AppPortal, NavItem[]> = {
       group: "comercial",
       icon: FileText,
       roles: ["admin", "comercial", "gerente_comercial"],
+    },
+    {
+      to: "/cotizaciones",
+      label: "Cotizaciones",
+      description: "Cuántas lleva cada compañía, con Excel para enviarles.",
+      group: "comercial",
+      icon: Building2,
+      roles: ["admin", "comercial", "gerente_comercial", "personas", "daños"],
     },
     {
       to: "/cotizador",

@@ -98,7 +98,7 @@ export const GestionResumen = ({ gestion }: { gestion: ResumenGestion }) => {
 export interface EntradaHistorial {
   id: string;
   nombreUsuario: string | null;
-  tipo: "estado" | "actividad";
+  tipo: "estado" | "actividad" | "cotizacion";
   contenido: string;
   datosExtra?: { de?: string; a?: string } | null;
   fechaInicio: string | null;
@@ -124,6 +124,7 @@ const EntradaItem = ({
   onFinalizar: () => void;
 }) => {
   const esEstado = entrada.tipo === "estado";
+  const esActividad = entrada.tipo === "actividad";
   const fechas = [
     entrada.fechaInicio && `Inicio ${formatFecha(entrada.fechaInicio)}`,
     entrada.fechaFinAprox && `Fin aprox. ${formatFecha(entrada.fechaFinAprox)}`,
@@ -135,7 +136,7 @@ const EntradaItem = ({
       {/* Línea que une las entradas */}
       <span aria-hidden className="absolute bottom-0 left-[4.5px] top-5 w-px bg-slate-200 group-last:hidden" />
       <StatusGlyph
-        kind={esEstado || entrada.finalizada ? "full" : "empty"}
+        kind={!esActividad || entrada.finalizada ? "full" : "empty"}
         tone={esEstado ? "info" : entrada.finalizada ? "positive" : "neutral"}
         className="relative mt-1 bg-white"
       />
@@ -152,7 +153,7 @@ const EntradaItem = ({
               {entrada.contenido}
             </p>
           )}
-          {!esEstado && !entrada.finalizada && (
+          {esActividad && !entrada.finalizada && (
             <button
               type="button"
               onClick={onFinalizar}
@@ -168,7 +169,7 @@ const EntradaItem = ({
           {[
             entrada.nombreUsuario ?? "Usuario",
             timeAgo(entrada.creadoEn),
-            !esEstado && entrada.finalizada ? "Finalizada" : null,
+            esActividad && entrada.finalizada ? "Finalizada" : null,
             ...fechas,
           ]
             .filter(Boolean)

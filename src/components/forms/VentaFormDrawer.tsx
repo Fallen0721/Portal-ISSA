@@ -34,6 +34,8 @@ interface VentaFormDrawerProps {
   initialData?: Venta;
   /** Abre directamente una cotización nueva con otra compañía. */
   autoNewCotizacion?: boolean;
+  /** Las cotizaciones cambiaron desde el panel (se guardan al momento). */
+  onCotizacionesSaved?: () => void;
 }
 
 const localDateString = () => {
@@ -92,6 +94,7 @@ export const VentaFormDrawer = ({
   onSubmit,
   initialData,
   autoNewCotizacion = false,
+  onCotizacionesSaved,
 }: VentaFormDrawerProps) => {
   const { user } = useAuth();
   const isElevated =
@@ -112,12 +115,15 @@ export const VentaFormDrawer = ({
   }, [formError]);
   // Compañía elegida entre las cotizaciones: fija compañía/producto de la gestión.
   const [companiaElegida, setCompaniaElegida] = useState<string | null>(null);
+  // Con cotizaciones registradas, la compañía se maneja en ellas.
+  const [conCotizaciones, setConCotizaciones] = useState(false);
   const userNameRef = useRef<string | undefined>(undefined);
   userNameRef.current = user?.name ?? undefined;
 
   useEffect(() => {
     setFormError("");
     setCompaniaElegida(null);
+    setConCotizaciones(false);
     if (initialData) {
       setFormData({
         no: initialData.no,
@@ -271,6 +277,8 @@ export const VentaFormDrawer = ({
             catalogArea="comercial"
             canEdit
             resultado={initialData.resultadoComercial}
+            cotizada={Boolean(initialData.fechaCotizacion)}
+            onSaved={onCotizacionesSaved}
             autoOpenNew={autoNewCotizacion}
             defaults={{
               asegurado: formData.asegurado,
@@ -283,16 +291,25 @@ export const VentaFormDrawer = ({
             onChange={(list) => {
               const elegida = list.find((item) => item.elegida);
               setCompaniaElegida(elegida?.compania ?? null);
-              if (elegida) {
-                setFormData((current) => ({
+              setConCotizaciones(list.length > 0);
+              // La gestión refleja la elegida o la única que tiene.
+              const principal = elegida ?? (list.length === 1 ? list[0] : null);
+              setFormData((current) => {
+                const fuente =
+                  principal ??
+                  (list.length > 0 && !list.some((item) => item.compania === current.compania)
+                    ? list[0]
+                    : null);
+                if (!fuente) return current;
+                return {
                   ...current,
-                  compania: elegida.compania,
-                  producto: elegida.producto ?? current.producto,
-                  moneda: elegida.moneda,
-                  sumaAsegurada: elegida.sumaAsegurada ?? current.sumaAsegurada,
-                  primaNetaAnual: elegida.prima ?? current.primaNetaAnual,
-                }));
-              }
+                  compania: fuente.compania,
+                  producto: fuente.producto ?? current.producto,
+                  moneda: fuente.moneda,
+                  sumaAsegurada: fuente.sumaAsegurada ?? current.sumaAsegurada,
+                  primaNetaAnual: fuente.prima ?? current.primaNetaAnual,
+                };
+              });
             }}
           />
         )}
@@ -427,13 +444,15 @@ export const VentaFormDrawer = ({
               value={formData.compania}
               onChange={(event) => handleChange("compania", event.target.value)}
               options={companiaOptions}
-              disabled={Boolean(companiaElegida)}
+              disabled={conCotizaciones}
             />
           </div>
           <FieldHint>
             {companiaElegida
-              ? `Compañía y producto vienen de la cotización elegida (${companiaElegida}).`
-              : "Producto y compañía son opcionales."}
+              ? `Compañía y producto vienen de la cotización elegida (${companiaElegida}). Para corregirlos, edita esa cotización.`
+              : conCotizaciones
+                ? "La compañía se cambia en las cotizaciones de arriba."
+                : "Producto y compañía son opcionales. Al pasar a cotización, la de esa compañía se registra sola."}
           </FieldHint>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

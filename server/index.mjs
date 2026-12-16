@@ -31,6 +31,7 @@ import { tiposRouter } from "./routes/tipos.mjs";
 import { tiposGestionRouter } from "./routes/tipos-gestion.mjs";
 import { vendedoresRouter } from "./routes/vendedores.mjs";
 import { tiposCotizacionRouter } from "./routes/tipos-cotizacion.mjs";
+import { cotizacionesCompaniasRouter } from "./routes/cotizaciones-companias.mjs";
 
 const app = express();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -117,6 +118,7 @@ app.use("/api/tipos", tiposRouter);
 app.use("/api/tipos-gestion", tiposGestionRouter);
 app.use("/api/vendedores", vendedoresRouter);
 app.use("/api/tipos-cotizacion", tiposCotizacionRouter);
+app.use("/api/cotizaciones-companias", cotizacionesCompaniasRouter);
 app.use("/api", (_req, res) => {
   sendError(res, 404, "Ruta API no encontrada");
 });

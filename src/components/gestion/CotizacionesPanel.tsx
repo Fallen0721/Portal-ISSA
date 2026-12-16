@@ -18,17 +18,15 @@ import { formatDate, toDateKey, todayKey } from "../../utils/dates";
 import { ConfirmDialog } from "../forms/ConfirmDialog";
 import { RowActionButton } from "../tables/RowActions";
 import { Notice } from "../ui/Notice";
-import { StatusText, type StatusGlyphKind, type StatusTone } from "../ui/StatusText";
+import { COTIZACION_MARK } from "../../utils/statusTone";
+import { StatusText } from "../ui/StatusText";
 import { cn } from "../ui/cn";
 import { buttonStyles, fieldStyles, textStyles } from "../ui/styles";
 
-const ESTADOS_EDITABLES: CotizacionEstado[] = ["En revisión interna", "Enviada al cliente", "Rechazada"];
-
-const ESTADO_MARK: Record<CotizacionEstado, { kind: StatusGlyphKind; tone: StatusTone }> = {
-  "En revisión interna": { kind: "empty", tone: "neutral" },
-  "Enviada al cliente": { kind: "half", tone: "info" },
-  Aceptada: { kind: "full", tone: "positive" },
-  Rechazada: { kind: "square", tone: "negative" },
+// "Aceptada" no se elige aquí: sale del botón Elegir.
+const ESTADOS_EDITABLES: Record<AppPortal, CotizacionEstado[]> = {
+  issa: ["Solicitada", "En revisión interna", "Enviada al cliente", "No elegida", "Declinada por la compañía"],
+  fia: ["En revisión interna", "Enviada al cliente", "Rechazada"],
 };
 
 const inputClass = fieldStyles.input;
@@ -63,10 +61,14 @@ interface Props {
   productoLabel?: string;
   canEdit: boolean;
   resultado: ResultadoComercial;
+  /** La gestión ya está cotizada: en ISSA conserva al menos una cotización. */
+  cotizada?: boolean;
   /** Abre directamente el formulario de una cotización nueva. */
   autoOpenNew?: boolean;
   /** Se llama con la lista actualizada (para sincronizar la compañía elegida). */
   onChange?: (cotizaciones: CotizacionGestion[]) => void;
+  /** Se llama solo cuando la persona cambió algo (para refrescar la tabla). */
+  onSaved?: () => void;
 }
 
 type Draft = {
@@ -95,9 +97,12 @@ export const CotizacionesPanel = ({
   productoLabel = "Producto",
   canEdit,
   resultado,
+  cotizada = false,
   autoOpenNew = false,
   onChange,
+  onSaved,
 }: Props) => {
+  const esIssa = portal === "issa";
   const [items, setItems] = useState<CotizacionGestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -165,7 +170,7 @@ export const CotizacionesPanel = ({
       sumaAsegurada: String(last?.sumaAsegurada ?? defaults.sumaAsegurada ?? ""),
       prima: "",
       fechaCotizacion: todayKey(),
-      estado: "En revisión interna",
+      estado: ESTADOS_EDITABLES[portal][0],
       observaciones: "",
     };
   };
@@ -205,6 +210,7 @@ export const CotizacionesPanel = ({
     setError("");
     try {
       apply(await action());
+      onSaved?.();
       return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo completar la acción");
@@ -260,6 +266,7 @@ export const CotizacionesPanel = ({
   const companiaOptions = companias
     .map((c) => c.nombre)
     .filter((nombre) => !usedCompanias.has(nombre.toLowerCase()) || nombre === draft?.compania);
+  const editandoElegida = Boolean(elegida && editingId === elegida.id);
   const withValue = (options: string[], value: string) =>
     value && !options.includes(value) ? [value, ...options] : options;
 
@@ -285,7 +292,7 @@ export const CotizacionesPanel = ({
             className={cn(buttonStyles.secondary, "h-7 px-2.5 text-[12px]")}
           >
             <Plus size={14} />
-            Otra compañía
+            {items.length === 0 && esIssa ? "Agregar cotización" : "Otra compañía"}
           </button>
         )}
       </div>
@@ -295,7 +302,8 @@ export const CotizacionesPanel = ({
           <span className="flex min-w-0 items-start gap-2">
             <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-700" />
             <span className="[overflow-wrap:anywhere]">
-              Se cierra con <strong>{elegida.compania}</strong>. Las demás quedaron bloqueadas.
+              Se cierra con <strong>{elegida.compania}</strong>.
+              {items.length > 1 && " Las demás quedaron bloqueadas."}
             </span>
           </span>
           {canEdit && resultado !== "ganada" && (
@@ -320,12 +328,26 @@ export const CotizacionesPanel = ({
       {draft && (
         <div className="space-y-3 border-b border-slate-200 p-4">
           <p className="text-[13px] font-semibold text-slate-900">
-            {editingId ? "Editar cotización" : "Nueva cotización con otra compañía"}
+            {editingId
+              ? "Editar cotización"
+              : items.length === 0 && esIssa
+                ? "Nueva cotización"
+                : "Nueva cotización con otra compañía"}
           </p>
+          {esIssa && editingId && (
+            <p className="text-[12px] leading-4 text-slate-500">
+              Es un ajuste: no cuenta como otra cotización y queda en el historial.
+            </p>
+          )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className={labelClass}>Compañía *</label>
-              <select className={selectClass} value={draft.compania} onChange={(e) => set("compania", e.target.value)}>
+              <select
+                className={selectClass}
+                value={draft.compania}
+                onChange={(e) => set("compania", e.target.value)}
+                disabled={editandoElegida && items.length > 1}
+              >
                 <option value="">Seleccionar...</option>
                 {withValue(companiaOptions, draft.compania).map((nombre) => (
                   <option key={nombre} value={nombre}>{nombre}</option>
@@ -358,8 +380,9 @@ export const CotizacionesPanel = ({
                 className={selectClass}
                 value={draft.estado}
                 onChange={(e) => set("estado", e.target.value as CotizacionEstado)}
+                disabled={editandoElegida}
               >
-                {ESTADOS_EDITABLES.map((estado) => (
+                {(editandoElegida ? [draft.estado] : ESTADOS_EDITABLES[portal]).map((estado) => (
                   <option key={estado} value={estado}>{estado}</option>
                 ))}
               </select>
@@ -432,8 +455,9 @@ export const CotizacionesPanel = ({
       ) : items.length === 0 ? (
         !draft && (
           <p className="px-4 py-4 text-[13px] leading-5 text-slate-500">
-            Aún no hay cotizaciones. Usa “Otra compañía” para cotizar este mismo prospecto; sus datos
-            se copian solos.
+            {esIssa
+              ? "Aún no hay cotizaciones. Agrega una por cada compañía a la que le pidas precio; los datos del prospecto se copian solos."
+              : "Aún no hay cotizaciones. Usa “Otra compañía” para cotizar este mismo prospecto; sus datos se copian solos."}
           </p>
         )
       ) : (
@@ -467,7 +491,7 @@ export const CotizacionesPanel = ({
               </div>
 
               <div className={cn("text-[13px] leading-[18px] sm:w-[132px]", item.bloqueada && "opacity-60")}>
-                <StatusText {...ESTADO_MARK[item.estado]}>{item.estado}</StatusText>
+                <StatusText {...COTIZACION_MARK[item.estado]}>{item.estado}</StatusText>
                 {item.bloqueada && (
                   <p className="mt-0.5 flex items-center gap-1 text-[12px] text-slate-500">
                     <Lock size={11} /> Bloqueada
@@ -486,27 +510,29 @@ export const CotizacionesPanel = ({
 
               {canEdit && (
                 <div className="flex shrink-0 items-center gap-0.5 sm:w-[124px] sm:justify-end">
-                  {!item.bloqueada && !item.elegida && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setConfirmElegir(item)}
-                        title="Cerrar la gestión con esta compañía"
-                        className={cn(buttonStyles.secondary, "h-7 px-2 text-[12px]")}
-                      >
-                        Elegir
-                      </button>
-                      <RowActionButton icon={Pencil} title="Editar cotización" onClick={() => openEdit(item)} />
-                      <RowActionButton
-                        icon={Trash2}
-                        danger
-                        title="Eliminar cotización"
-                        onClick={() => {
-                          if (!busy) void run(() => service.remove(registroId, item.id));
-                        }}
-                      />
-                    </>
+                  {!item.bloqueada && !item.elegida && item.estado !== "Declinada por la compañía" && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setConfirmElegir(item)}
+                      title="Cerrar la gestión con esta compañía"
+                      className={cn(buttonStyles.secondary, "h-7 px-2 text-[12px]")}
+                    >
+                      Elegir
+                    </button>
+                  )}
+                  {!item.bloqueada && (!item.elegida || esIssa) && (
+                    <RowActionButton icon={Pencil} title="Editar cotización" onClick={() => openEdit(item)} />
+                  )}
+                  {!item.bloqueada && !item.elegida && !(esIssa && cotizada && items.length === 1) && (
+                    <RowActionButton
+                      icon={Trash2}
+                      danger
+                      title="Eliminar cotización"
+                      onClick={() => {
+                        if (!busy) void run(() => service.remove(registroId, item.id));
+                      }}
+                    />
                   )}
                 </div>
               )}
@@ -524,7 +550,7 @@ export const CotizacionesPanel = ({
           if (target) void run(() => service.elegir(registroId, target.id));
         }}
         title="Cerrar con esta compañía"
-        message={`La gestión quedará con ${confirmElegir?.compania ?? ""} (${productoLabel.toLowerCase()} y prima de esta cotización) y las demás cotizaciones se bloquearán.`}
+        message={`La gestión quedará con ${confirmElegir?.compania ?? ""} (${productoLabel.toLowerCase()} y prima de esta cotización)${items.length > 1 ? " y las demás cotizaciones se bloquearán" : ""}.`}
         confirmText="Elegir compañía"
       />
     </section>

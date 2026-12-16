@@ -14,6 +14,7 @@ import {
   upsertClienteDesdeCotizacion,
   parseJson,
 } from "../helpers.mjs";
+import { sincronizarCotizacion } from "./cotizaciones-gestion.mjs";
 
 export const cotizacionesRouter = Router();
 export const cotizacionesDraftRouter = Router();
@@ -320,6 +321,12 @@ cotizacionesRouter.post(
       return mapVenta(ventaRows[0]);
     });
 
+    // El cotizador ya cotizó con esa compañía: cuenta desde que pasa a gestión.
+    await sincronizarCotizacion({
+      tabla: "ventas",
+      record: { ...venta, fechaCotizacion: venta.fechaCotizacion ?? quote.createdAt },
+      usuarioId: req.user.id,
+    });
     res.json(venta);
   }),
 );

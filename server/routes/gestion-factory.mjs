@@ -26,10 +26,12 @@ import {
   toNullableDbDateTime,
 } from "../helpers.mjs";
 import {
+  assertGestionEliminable,
   assertWinnerChosen,
   attachCotizacionesRoutes,
   deleteCotizacionesFor,
   getChosenCotizacion,
+  sincronizarCotizacion,
 } from "./cotizaciones-gestion.mjs";
 
 const ELEVATED_ROLES = ["admin", "gerente_comercial", "fia_admin", "fia_gerente"];
@@ -384,7 +386,9 @@ export const createGestionRouter = ({
         values,
       );
 
-      res.status(201).json(await findRecord(id));
+      const creada = await findRecord(id);
+      await sincronizarCotizacion({ tabla: tableName, record: creada, usuarioId: req.user.id });
+      res.status(201).json(creada);
     }),
   );
 
@@ -447,10 +451,13 @@ export const createGestionRouter = ({
         : toDbDateTime(current.fechaIngreso);
       if (cotizacionesPorCompania) {
         // Con una cotización elegida, compañía y producto los define ella.
-        const { chosen } = await getChosenCotizacion(tableName, current.id);
+        const { chosen, total } = await getChosenCotizacion(tableName, current.id);
         if (chosen) {
           compania = chosen.compania;
           producto = chosen.producto ?? producto;
+        } else if (prospectMode && total > 0 && current.compania) {
+          // ISSA: la compañía se cambia en las cotizaciones, no en la gestión.
+          compania = current.compania;
         }
         await assertWinnerChosen({
           tabla: tableName,
@@ -524,7 +531,14 @@ export const createGestionRouter = ({
 
       await logStatusChange(req.params.id, current.status, status, req.user.id);
 
-      res.json(await findRecord(req.params.id));
+      const actualizada = await findRecord(req.params.id);
+      await sincronizarCotizacion({
+        tabla: tableName,
+        record: actualizada,
+        previo: current,
+        usuarioId: req.user.id,
+      });
+      res.json(actualizada);
     }),
   );
 
@@ -539,6 +553,11 @@ export const createGestionRouter = ({
         return sendError(res, 403, "No autorizado");
       }
 
+      await assertGestionEliminable({
+        tabla: tableName,
+        registroId: current.id,
+        user: req.user,
+      });
       await getPool().query(`DELETE FROM ${tableName} WHERE id = ?`, [
         req.params.id,
       ]);

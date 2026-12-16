@@ -11,12 +11,13 @@ interface Props {
   onClose: () => void;
 }
 
-type FiltroTipo = "all" | "prospecto" | "venta" | "actividad";
+type FiltroTipo = "all" | "prospecto" | "venta" | "cotizacion" | "actividad";
 
 const FILTROS: { value: FiltroTipo; label: string }[] = [
   { value: "all", label: "Todos" },
   { value: "prospecto", label: "Prospectos" },
   { value: "venta", label: "Ventas" },
+  { value: "cotizacion", label: "Cotizaciones" },
   { value: "actividad", label: "Actividades" },
 ];
 
@@ -67,8 +68,8 @@ export const SaleDetailDrawer = ({ sale, isOpen, onClose }: Props) => {
   const entradasFiltradas =
     filtro === "all"
       ? entradas
-      : filtro === "actividad"
-        ? entradas.filter((e) => e.tipo === "actividad")
+      : filtro === "actividad" || filtro === "cotizacion"
+        ? entradas.filter((e) => e.tipo === filtro)
         : entradas.filter(
             (e) => e.tipo === "estado" && e.datosExtra?.tipoEstado === filtro,
           );

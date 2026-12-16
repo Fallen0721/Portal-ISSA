@@ -348,7 +348,7 @@ export interface EntradaBitacora {
   ventaId: string;
   usuarioId: string | null;
   nombreUsuario: string | null;
-  tipo: "estado" | "actividad";
+  tipo: "estado" | "actividad" | "cotizacion";
   contenido: string;
   datosExtra?: { de?: string; a?: string; tipoEstado?: "prospecto" | "venta" | null } | null;
   fechaInicio: string | null;
@@ -365,7 +365,7 @@ export interface EntradaBitacoraGestion {
   registroId: string;
   usuarioId: string | null;
   nombreUsuario: string | null;
-  tipo: "estado" | "actividad";
+  tipo: "estado" | "actividad" | "cotizacion";
   contenido: string;
   datosExtra?: { de?: string; a?: string } | null;
   fechaInicio: string | null;
@@ -723,13 +723,34 @@ export interface MetaMensualInput {
 }
 
 // ── Cotizaciones por compañía dentro de una gestión (Portal ISSA) ──────────
-export const COTIZACION_ESTADOS = [
-  "En revisión interna",
-  "Enviada al cliente",
-  "Aceptada",
-  "Rechazada",
-] as const;
-export type CotizacionEstado = (typeof COTIZACION_ESTADOS)[number];
+// "Rechazada" solo se usa en FIA; ISSA separa "No elegida" (el cliente prefirió
+// otra) de "Declinada por la compañía".
+export type CotizacionEstado =
+  | "Solicitada"
+  | "En revisión interna"
+  | "Enviada al cliente"
+  | "Aceptada"
+  | "No elegida"
+  | "Declinada por la compañía"
+  | "Rechazada";
+
+/** Una cotización con los datos de su gestión (reporte por compañía, ISSA). */
+export interface CotizacionCompania {
+  id: string;
+  registroId: string;
+  linea: string;
+  asegurado: string;
+  vendedor: string;
+  statusGestion: string;
+  compania: string;
+  producto: string;
+  tipoCotizacion: string | null;
+  moneda: CurrencyCode;
+  sumaAsegurada: number | null;
+  prima: number | null;
+  fechaCotizacion: string;
+  estado: CotizacionEstado;
+}
 
 export interface CotizacionGestion {
   id: string;

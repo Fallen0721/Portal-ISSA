@@ -30,10 +30,12 @@ import {
 } from "../helpers.mjs";
 import { pushToUser } from "./sse.mjs";
 import {
+  assertGestionEliminable,
   assertWinnerChosen,
   attachCotizacionesRoutes,
   deleteCotizacionesFor,
   getChosenCotizacion,
+  sincronizarCotizacion,
 } from "./cotizaciones-gestion.mjs";
 
 export const ventasRouter = Router();
@@ -291,7 +293,9 @@ ventasRouter.post(
     );
 
     const [rows] = await getPool().query("SELECT * FROM ventas WHERE id = ? LIMIT 1", [id]);
-    res.status(201).json(mapVenta(rows[0]));
+    const creada = mapVenta(rows[0]);
+    await sincronizarCotizacion({ tabla: "ventas", record: creada, usuarioId: req.user.id });
+    res.status(201).json(creada);
   }),
 );
 
@@ -326,10 +330,13 @@ ventasRouter.put(
     const fields = await parseVentaFields(req.body ?? {}, currentVenta);
     // Con una cotización elegida, compañía y producto los define esa
     // cotización (las demás quedaron bloqueadas).
-    const { chosen } = await getChosenCotizacion("ventas", currentVenta.id);
+    const { chosen, total } = await getChosenCotizacion("ventas", currentVenta.id);
     if (chosen) {
       fields.compania = chosen.compania;
       fields.producto = chosen.producto ?? fields.producto;
+    } else if (total > 0 && currentVenta.compania) {
+      // La compañía se cambia en las cotizaciones, no en la gestión.
+      fields.compania = currentVenta.compania;
     }
     const fechaProspecto = resolveFechaProspecto(
       req.body?.fechaIngreso,
@@ -479,7 +486,14 @@ ventasRouter.put(
     }
 
     const [updatedRows] = await getPool().query("SELECT * FROM ventas WHERE id = ? LIMIT 1", [req.params.id]);
-    res.json(mapVenta(updatedRows[0]));
+    const actualizada = mapVenta(updatedRows[0]);
+    await sincronizarCotizacion({
+      tabla: "ventas",
+      record: actualizada,
+      previo: currentVenta,
+      usuarioId: req.user.id,
+    });
+    res.json(actualizada);
   }),
 );
 
@@ -497,6 +511,7 @@ ventasRouter.delete(
       return sendError(res, 403, "No autorizado");
     }
 
+    await assertGestionEliminable({ tabla: "ventas", registroId: venta.id, user: req.user });
     await getPool().query("DELETE FROM ventas WHERE id = ?", [req.params.id]);
     await deleteCotizacionesFor("ventas", req.params.id);
     res.json({ ok: true });

@@ -1400,6 +1400,57 @@ const runMigrations = async () => {
     }
   });
 
+  // ── Cotizaciones por compañía (ISSA, dic-2026) ───────────────────────────
+  // "Rechazada" mezclaba dos cosas; en ISSA las descartadas por elegir otra
+  // compañía pasan a "No elegida".
+  await runOnce("2026-12-15_estado_no_elegida_issa", async () => {
+    await pool.query(
+      `UPDATE cotizaciones_gestion SET estado = 'No elegida'
+       WHERE estado = 'Rechazada'
+         AND registro_tabla IN ('ventas', 'ventas_vida', 'ventas_salud', 'ventas_generales')`,
+    );
+  });
+
+  // Toda gestión ya cotizada tiene su cotización registrada, con la compañía que
+  // tiene hoy. Solo agrega filas (reconocibles por la observación) y omite las
+  // gestiones que ya tenían cotizaciones.
+  await runOnce("2026-12-15_cotizaciones_desde_historial_issa", async () => {
+    for (const [tabla, columnaStatus, columnaPrima] of [
+      ["ventas", "estado_venta", "prima_neta_anual"],
+      ["ventas_vida", "estado", "prima_basica"],
+      ["ventas_salud", "estado", "prima_neta"],
+      ["ventas_generales", "estado", "prima_neta"],
+    ]) {
+      await pool.query(
+        `INSERT INTO cotizaciones_gestion
+          (id, registro_tabla, registro_id, compania, producto, moneda, suma_asegurada, prima,
+           fecha_cotizacion, estado, elegida, bloqueada, observaciones, usuario_id,
+           creado_en, actualizado_en)
+         SELECT UUID(), ?, v.id, TRIM(v.compania), NULLIF(TRIM(v.producto), ''), v.moneda,
+           NULLIF(v.suma_asegurada, 0), NULLIF(v.${columnaPrima}, 0),
+           COALESCE(v.fecha_cotizacion, v.fecha_ingreso),
+           CASE
+             WHEN v.resultado_comercial = 'ganada' THEN 'Aceptada'
+             WHEN v.resultado_comercial = 'cancelada' THEN 'Declinada por la compañía'
+             WHEN v.resultado_comercial = 'perdida' THEN 'No elegida'
+             WHEN v.${columnaStatus} LIKE '%en proceso%'
+               OR v.${columnaStatus} LIKE '%pendiente informaci%' THEN 'Solicitada'
+             ELSE 'Enviada al cliente'
+           END,
+           IF(v.resultado_comercial = 'ganada', 1, 0), 0,
+           'Registrada desde el historial de la gestión', v.usuario_propietario_id, NOW(), NOW()
+         FROM ${tabla} v
+         WHERE v.fecha_cotizacion IS NOT NULL
+           AND TRIM(v.compania) <> ''
+           AND NOT EXISTS (
+             SELECT 1 FROM cotizaciones_gestion c
+             WHERE c.registro_tabla = ? AND c.registro_id = v.id
+           )`,
+        [tabla, tabla],
+      );
+    }
+  });
+
   for (const [tabla, columna, area] of [
     ["ventas", "estado_venta", "comercial"],
     ["ventas_vida", "estado", "personas"],

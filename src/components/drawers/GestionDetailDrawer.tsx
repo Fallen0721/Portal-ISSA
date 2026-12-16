@@ -16,12 +16,18 @@ interface Props {
   esFia?: boolean;
 }
 
-type FiltroTipo = "all" | "estado" | "actividad";
+type FiltroTipo = "all" | "estado" | "cotizacion" | "actividad";
 
 const FILTROS: { value: FiltroTipo; label: string }[] = [
   { value: "all", label: "Todos" },
   { value: "estado", label: "Cambios de status" },
   { value: "actividad", label: "Actividades" },
+];
+// Solo ISSA deja los movimientos de cotizaciones en el historial.
+const FILTROS_ISSA: typeof FILTROS = [
+  ...FILTROS.slice(0, 2),
+  { value: "cotizacion", label: "Cotizaciones" },
+  ...FILTROS.slice(2),
 ];
 
 export const GestionDetailDrawer = ({ gestion, isOpen, onClose, service, isVida = false, esFia = false }: Props) => {
@@ -94,7 +100,7 @@ export const GestionDetailDrawer = ({ gestion, isOpen, onClose, service, isVida 
       <HistorialPanel
         entradas={entradasFiltradas}
         loading={loading}
-        filtros={FILTROS}
+        filtros={esFia ? FILTROS : FILTROS_ISSA}
         filtro={filtro}
         onFiltroChange={setFiltro}
         onCrear={handleCrear}

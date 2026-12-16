@@ -325,6 +325,7 @@ export const VentasPage = () => {
         onSubmit={editingItem ? handleUpdate : handleCreate}
         initialData={editingItem}
         autoNewCotizacion={autoNewCotizacion}
+        onCotizacionesSaved={() => void loadData()}
       />
 
       <SaleDetailDrawer
