@@ -3,15 +3,10 @@ import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, Loader2, Lock, User } from "lucide-react";
 import { cn } from "../components/ui/cn";
 import { Notice } from "../components/ui/Notice";
-import { BLUEPRINT_STYLE } from "../components/ui/blueprint";
 import { buttonStyles, fieldStyles } from "../components/ui/styles";
 import { useAuth } from "../hooks/useAuth";
-
-const CAPABILITIES = [
-  "Seguimiento comercial desde el primer contacto hasta el cierre",
-  "Cotizaciones por compañía y cuadros comparativos",
-  "Metas y compensación por ejecutivo",
-];
+// Foto de Héctor J. Rivas en Unsplash (licencia libre): unsplash.com/photos/1FxMET2U5dU
+import loginPhoto from "../assets/login-fondo.jpg";
 
 const iconClass = "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400";
 
@@ -50,33 +45,29 @@ export const LoginPage = () => {
 
   return (
     <div className="grid min-h-dvh bg-white lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <aside className="relative isolate hidden overflow-hidden bg-shell text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-14">
-        <div aria-hidden className="absolute inset-0 -z-10" style={BLUEPRINT_STYLE} />
+      <aside className="relative isolate hidden overflow-hidden bg-shell text-white lg:flex lg:flex-col lg:justify-end lg:p-10 xl:px-12">
+        <img src={loginPhoto} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover" />
+        {/* Velo suave en toda la foto y más oscuro abajo, donde va el texto. */}
+        <div
+          aria-hidden
+          className="absolute inset-0 -z-10 bg-[linear-gradient(to_bottom,rgb(13_27_38/0.18)_0%,rgb(13_27_38/0.18)_58%,rgb(13_27_38/0.78)_82%,rgb(13_27_38/0.96)_100%)]"
+        />
         <div aria-hidden className="absolute inset-x-0 top-0 flex h-[3px]">
           <span className="flex-1 bg-[#DE5B14]" />
           <span className="flex-1 bg-[#93D500]" />
         </div>
 
-        <p className="text-[15px] text-white/70">Portal corporativo</p>
-
-        <div className="max-w-lg animate-sp-rise">
-          <h1 className="text-[40px] font-normal leading-[1.15]">
-            Portal ISSA <span className="text-white/40">·</span> FIA
-          </h1>
-          <p className="mt-4 text-[16px] leading-7 text-white/75">
-            Prospectos, cotizaciones y pólizas de ambos portales, con un solo acceso.
-          </p>
-          <ul className="mt-8 space-y-3 text-[14px] text-white/85">
-            {CAPABILITIES.map((item) => (
-              <li key={item} className="flex items-center gap-3">
-                <span aria-hidden className="h-1.5 w-1.5 shrink-0 bg-white/50" />
-                {item}
-              </li>
-            ))}
-          </ul>
+        <div>
+          <div className="animate-sp-rise">
+            <h1 className="text-[36px] font-normal leading-[1.15]">
+              Portal ISSA <span className="text-white/50">·</span> FIA
+            </h1>
+            <p className="mt-2 text-balance text-[15px] leading-6 text-white/90">
+              Prospectos, cotizaciones y pólizas de ambos portales, con un solo acceso.
+            </p>
+          </div>
+          <p className="mt-5 text-[12px] text-white/75">© {new Date().getFullYear()} ISSA · First Insurance Alliance</p>
         </div>
-
-        <p className="text-[12px] text-white/55">© {new Date().getFullYear()} ISSA · First Insurance Alliance</p>
       </aside>
 
       <main className="flex min-h-dvh flex-col justify-center px-6 py-12 sm:px-12">
