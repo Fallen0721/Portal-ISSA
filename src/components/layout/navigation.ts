@@ -12,24 +12,17 @@ import {
 } from "lucide-react";
 import { AppPortal, AppRole } from "../../types/models";
 
-export type NavGroupId = "comercial" | "equipo";
-
-/** Grupos de tarjetas del inicio, en orden. */
-export const NAV_GROUPS: { id: NavGroupId; label: string }[] = [
-  { id: "comercial", label: "Comercial" },
-  { id: "equipo", label: "Equipo y configuración" },
-];
-
 export interface NavItem {
   to: string;
   label: string;
   /** Qué se hace ahí: texto de la tarjeta en el inicio. */
-  description: string;
-  group: NavGroupId;
+  description?: string;
   icon: LucideIcon;
   roles: AppRole[];
-  /** Prefijo de ruta que mantiene activa la pestaña (por defecto, `to`). */
+  /** Prefijo de ruta que mantiene activa la sección (por defecto, `to`). */
   match?: string;
+  /** Se abre desde el menú de la cuenta: no sale en el lanzador ni en el inicio. */
+  inAccountMenu?: boolean;
 }
 
 export const NAV_BY_PORTAL: Record<AppPortal, NavItem[]> = {
@@ -38,7 +31,6 @@ export const NAV_BY_PORTAL: Record<AppPortal, NavItem[]> = {
       to: "/dashboard",
       label: "Dashboard",
       description: "Indicadores, tendencias y reportes, con descarga en PDF.",
-      group: "comercial",
       icon: LayoutDashboard,
       roles: ["admin", "comercial", "gerente_comercial", "personas", "daños"],
     },
@@ -47,7 +39,6 @@ export const NAV_BY_PORTAL: Record<AppPortal, NavItem[]> = {
       match: "/personas",
       label: "Gestión Personas",
       description: "Prospectos, cotizaciones y pólizas de Vida y Salud.",
-      group: "comercial",
       icon: FileText,
       roles: ["personas"],
     },
@@ -55,7 +46,6 @@ export const NAV_BY_PORTAL: Record<AppPortal, NavItem[]> = {
       to: "/danos",
       label: "Gestión Comercial",
       description: "Prospectos, cotizaciones y pólizas de riesgos generales.",
-      group: "comercial",
       icon: FileText,
       roles: ["daños"],
     },
@@ -63,7 +53,6 @@ export const NAV_BY_PORTAL: Record<AppPortal, NavItem[]> = {
       to: "/ventas",
       label: "Gestión Comercial",
       description: "Prospectos, cotizaciones por compañía y cierres.",
-      group: "comercial",
       icon: FileText,
       roles: ["admin", "comercial", "gerente_comercial"],
     },
@@ -71,7 +60,6 @@ export const NAV_BY_PORTAL: Record<AppPortal, NavItem[]> = {
       to: "/cotizaciones",
       label: "Cotizaciones",
       description: "Cuántas lleva cada compañía, con Excel para enviarles.",
-      group: "comercial",
       icon: Building2,
       roles: ["admin", "comercial", "gerente_comercial", "personas", "daños"],
     },
@@ -79,7 +67,6 @@ export const NAV_BY_PORTAL: Record<AppPortal, NavItem[]> = {
       to: "/cotizador",
       label: "Cotizador de Viaje",
       description: "Compara planes de viaje y conviértelos en venta.",
-      group: "comercial",
       icon: Calculator,
       roles: ["admin"],
     },
@@ -87,31 +74,27 @@ export const NAV_BY_PORTAL: Record<AppPortal, NavItem[]> = {
       to: "/cuadro-vehiculos",
       label: "Cotizador de Vehículo",
       description: "Cuadro comparativo por aseguradora, individual o colectivo.",
-      group: "comercial",
       icon: Car,
       roles: ["admin", "daños", "comercial"],
     },
     {
       to: "/permisos",
+      inAccountMenu: true,
       label: "Permisos",
-      description: "Solicitudes de permisos y vacaciones.",
-      group: "equipo",
       icon: CalendarDays,
       roles: ["admin", "comercial", "gerente_comercial", "personas", "daños"],
     },
     {
       to: "/opciones",
+      inAccountMenu: true,
       label: "Opciones",
-      description: "Metas, status y catálogos de las gestiones.",
-      group: "equipo",
       icon: SlidersHorizontal,
       roles: ["admin", "gerente_comercial"],
     },
     {
       to: "/usuarios",
+      inAccountMenu: true,
       label: "Usuarios",
-      description: "Acceso, roles y credenciales.",
-      group: "equipo",
       icon: Shield,
       roles: ["admin"],
     },
@@ -121,7 +104,6 @@ export const NAV_BY_PORTAL: Record<AppPortal, NavItem[]> = {
       to: "/dashboard",
       label: "Dashboard",
       description: "Indicadores de Salud, Vida y Viaje, con descarga en PDF.",
-      group: "comercial",
       icon: LayoutDashboard,
       roles: ["admin", "fia_admin", "fia_gerente", "fia_comercial"],
     },
@@ -129,31 +111,27 @@ export const NAV_BY_PORTAL: Record<AppPortal, NavItem[]> = {
       to: "/fia/salud",
       label: "Gestión FIA",
       description: "Gestiones y cotizaciones de Salud, Vida y Viaje.",
-      group: "comercial",
       icon: FileText,
       roles: ["admin", "fia_admin", "fia_gerente", "fia_comercial"],
     },
     {
       to: "/permisos",
+      inAccountMenu: true,
       label: "Permisos",
-      description: "Solicitudes de permisos y vacaciones.",
-      group: "equipo",
       icon: CalendarDays,
       roles: ["admin", "fia_admin", "fia_gerente", "fia_comercial"],
     },
     {
       to: "/fia/opciones",
+      inAccountMenu: true,
       label: "Opciones",
-      description: "Metas, status y catálogos de las gestiones.",
-      group: "equipo",
       icon: SlidersHorizontal,
       roles: ["admin", "fia_admin", "fia_gerente"],
     },
     {
       to: "/fia/usuarios",
+      inAccountMenu: true,
       label: "Usuarios",
-      description: "Acceso, roles y credenciales.",
-      group: "equipo",
       icon: Shield,
       roles: ["admin", "fia_admin"],
     },
@@ -172,6 +150,17 @@ export const isNavItemActive = (item: NavItem, pathname: string) =>
     ? pathname === "/fia" || GESTION_FIA.some((route) => matchesPrefix(pathname, route))
     : matchesPrefix(pathname, item.match ?? item.to);
 
-/** Secciones del portal que puede abrir un rol. */
-export const navItemsFor = (portal: AppPortal, role: AppRole) =>
+const itemsFor = (portal: AppPortal, role: AppRole) =>
   NAV_BY_PORTAL[portal].filter((item) => item.roles.includes(role));
+
+/** Secciones del rol: lanzador de la barra superior y tarjetas del inicio. */
+export const navItemsFor = (portal: AppPortal, role: AppRole) =>
+  itemsFor(portal, role).filter((item) => !item.inAccountMenu);
+
+/** Sección abierta, venga del lanzador o del menú de la cuenta. */
+export const currentItemFor = (portal: AppPortal, role: AppRole, pathname: string) =>
+  itemsFor(portal, role).find((item) => isNavItemActive(item, pathname));
+
+/** Permisos y configuración del rol, en el menú de la cuenta. */
+export const accountItemsFor = (portal: AppPortal, role: AppRole) =>
+  itemsFor(portal, role).filter((item) => item.inAccountMenu);

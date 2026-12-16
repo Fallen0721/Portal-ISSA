@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { MainNav } from "./MainNav";
 import { ShellBar } from "./ShellBar";
 import { useAuth } from "../../hooks/useAuth";
 import { useSseNotifications } from "../../hooks/useSseNotifications";
@@ -29,7 +28,6 @@ export const Shell = () => {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-slate-50">
       <ShellBar />
-      <MainNav />
       <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto">
         {/* El inicio va a todo el ancho por su banda de bienvenida. */}
         {pathname === "/" ? (

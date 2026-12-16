@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, LogOut } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
 import { clsx } from "clsx";
 import { useAuth } from "../../hooks/useAuth";
 import { ROLE_LABELS } from "../../types/models";
 import { buttonStyles } from "../ui/styles";
 import { usePopover } from "../ui/usePopover";
+import { accountItemsFor, isNavItemActive } from "./navigation";
+
+const menuItemClass =
+  "flex w-full items-center gap-2.5 rounded px-2.5 py-2 text-left text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500";
 
 const getInitials = (name: string) =>
   name
@@ -26,10 +31,11 @@ const Avatar = ({ name, large = false }: { name: string; large?: boolean }) => (
   </span>
 );
 
-/** Identidad, rol y cierre de sesión (con confirmación en el mismo menú). */
+/** Identidad, permisos, configuración según el rol y cierre de sesión (con confirmación en el mismo menú). */
 export const UserMenu = () => {
-  const { user, logout } = useAuth();
-  const { open, toggle, containerRef, triggerRef } = usePopover();
+  const { user, portal, logout } = useAuth();
+  const { pathname } = useLocation();
+  const { open, setOpen, toggle, containerRef, triggerRef } = usePopover();
   const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
@@ -38,6 +44,7 @@ export const UserMenu = () => {
 
   if (!user) return null;
   const roleLabel = ROLE_LABELS[user.role];
+  const links = accountItemsFor(portal, user.role);
 
   return (
     <div ref={containerRef} className="relative">
@@ -104,16 +111,44 @@ export const UserMenu = () => {
               </div>
             </div>
           ) : (
-            <div className="p-1.5">
-              <button
-                type="button"
-                onClick={() => setConfirming(true)}
-                className="flex w-full items-center gap-2.5 rounded px-2.5 py-2 text-left text-[13px] font-medium text-red-700 transition-colors hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-              >
-                <LogOut size={16} strokeWidth={1.75} />
-                Cerrar sesión
-              </button>
-            </div>
+            <>
+              {links.length > 0 && (
+                <nav aria-label="Permisos y configuración" className="border-b border-slate-100 p-1.5">
+                  {links.map((item) => {
+                    const active = isNavItemActive(item, pathname);
+                    return (
+                      <Link
+                        key={item.to}
+                        to={item.to}
+                        onClick={() => setOpen(false)}
+                        aria-current={active ? "page" : undefined}
+                        className={clsx(
+                          menuItemClass,
+                          active ? "bg-primary-50 text-primary-700" : "text-slate-800 hover:bg-slate-100",
+                        )}
+                      >
+                        <item.icon
+                          size={16}
+                          strokeWidth={1.75}
+                          className={active ? "text-primary-600" : "text-slate-500"}
+                        />
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                </nav>
+              )}
+              <div className="p-1.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirming(true)}
+                  className={clsx(menuItemClass, "text-red-700 hover:bg-red-50")}
+                >
+                  <LogOut size={16} strokeWidth={1.75} />
+                  Cerrar sesión
+                </button>
+              </div>
+            </>
           )}
         </div>
       )}

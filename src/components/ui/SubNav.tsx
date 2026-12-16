@@ -3,7 +3,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { clsx } from "clsx";
 
 /** Deja a la vista la pestaña activa cuando la tira se desplaza (celular). */
-export const useActiveTabInView = () => {
+const useActiveTabInView = () => {
   const ref = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
 
