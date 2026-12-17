@@ -19,6 +19,7 @@ import { CompaniasService } from "../../services/companias.service";
 import { CanalesService } from "../../services/canales.service";
 import { VendedoresService } from "../../services/vendedores.service";
 import { useAuth } from "../../hooks/useAuth";
+import { canManageAll } from "../../utils/permissions";
 import { CANCELLATION_REASONS, DATE_LABELS, LOSS_REASONS } from "../../utils/commercialWorkflow";
 import { toDateKey, toNullableDateKey } from "../../utils/dates";
 import { CotizacionesPanel } from "../gestion/CotizacionesPanel";
@@ -97,8 +98,7 @@ export const VentaFormDrawer = ({
   onCotizacionesSaved,
 }: VentaFormDrawerProps) => {
   const { user } = useAuth();
-  const isElevated =
-    user?.role === "admin" || user?.role === "gerente_comercial";
+  const isElevated = user !== null && canManageAll(user);
 
   const [formData, setFormData] = useState<VentaMutationInput>(emptyForm);
   const [isSubmitting, setIsSubmitting] = useState(false);

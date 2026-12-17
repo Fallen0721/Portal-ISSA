@@ -4,6 +4,7 @@ import { VentasSaludBitacoraService } from "../../services/bitacoraGestion.servi
 
 export const GestionSaludPage = () => (
   <GestionModule
+    module="ventas_salud"
     title="Gestión Salud (Gastos Médicos)"
     formLabel="Salud"
     statusArea="personas"

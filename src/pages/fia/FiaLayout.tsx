@@ -1,15 +1,11 @@
-import { Outlet } from "react-router-dom";
-import { SubNav } from "../../components/ui/SubNav";
+import { LineasLayout } from "../../components/gestion/LineasLayout";
 
-const sections = [
-  { to: "/fia/salud", label: "Salud" },
-  { to: "/fia/vida", label: "Vida" },
-  { to: "/fia/viaje", label: "Viaje" },
-];
+const LINEAS = [
+  { to: "/fia/salud", label: "Salud", module: "ventas_fia_salud" },
+  { to: "/fia/vida", label: "Vida", module: "ventas_fia_vida" },
+  { to: "/fia/viaje", label: "Viaje", module: "ventas_fia_viaje" },
+] as const;
 
 export const FiaLayout = () => (
-  <div className="space-y-5">
-    <SubNav items={sections} ariaLabel="Líneas de Gestión FIA" />
-    <Outlet />
-  </div>
+  <LineasLayout lineas={LINEAS} ariaLabel="Líneas de Gestión FIA" />
 );

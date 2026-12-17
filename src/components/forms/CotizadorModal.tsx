@@ -22,6 +22,7 @@ import {
 } from "../../types/models";
 import { CotizacionesService } from "../../services/cotizaciones.service";
 import { useAuth } from "../../hooks/useAuth";
+import { can } from "../../utils/permissions";
 import { useToast } from "../../hooks/useToast";
 import { FormSection } from "./Drawer";
 import { InputField, SelectField } from "./FormFields";
@@ -74,7 +75,8 @@ const VIEW_OPTIONS = [
 
 export const CotizadorModule = () => {
   const destinationRef = useRef<HTMLDivElement | null>(null);
-  const { user, permissions } = useAuth();
+  const { user } = useAuth();
+  const canConvert = user !== null && can(user, "ventas", "editar");
   const { toast } = useToast();
   const [activeView, setActiveView] = useState<"builder" | "history">("builder");
   const [step, setStep] = useState<QuoteStep>(1);
@@ -146,7 +148,6 @@ export const CotizadorModule = () => {
   };
 
   const loadHistory = async () => {
-    if (!permissions?.cotizador_viaje.view) return;
     setLoadingHistory(true);
     try {
       const items = await CotizacionesService.getAll();
@@ -202,7 +203,7 @@ export const CotizadorModule = () => {
   }, []);
 
   useEffect(() => {
-    if (!permissions?.cotizador_viaje.view || !user) return;
+    if (!user) return;
     const timer = window.setTimeout(() => {
       if (!hasDraftContent(formData, selectedPlanId, currentQuoteId)) {
         void CotizacionesService.clearDraft();
@@ -216,7 +217,7 @@ export const CotizadorModule = () => {
       });
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [formData, selectedPlanId, step, currentQuoteId, permissions?.cotizador_viaje.view, user?.id]);
+  }, [formData, selectedPlanId, step, currentQuoteId, user?.id]);
 
   useEffect(() => {
     setFormData((current) => {
@@ -377,7 +378,9 @@ export const CotizadorModule = () => {
                 onOpen={applyQuote}
                 onDownload={handleDownload}
                 onMarkFollowUp={(item) => void handleStatusAction("en_seguimiento", item)}
-                onConvert={(item) => void handleStatusAction("convertida", item)}
+                onConvert={
+                  canConvert ? (item) => void handleStatusAction("convertida", item) : undefined
+                }
                 onDiscard={(item) => void handleStatusAction("descartada", item)}
               />
             ))}
@@ -624,7 +627,7 @@ export const CotizadorModule = () => {
                 <button type="button" onClick={() => handleDownload()} className={buttonStyles.secondary}>
                   <FileDown size={15} /> Descargar PDF
                 </button>
-                {!isClosed && (
+                {!isClosed && canConvert && (
                   <button type="button" onClick={() => void handleStatusAction("convertida")} className={buttonStyles.primary}>
                     <Send size={15} /> Convertir a venta
                   </button>

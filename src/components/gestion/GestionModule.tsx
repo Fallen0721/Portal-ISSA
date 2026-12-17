@@ -4,6 +4,7 @@ import {
   CurrencyCode,
   Gestion,
   GestionMutationInput,
+  ModuleKey,
   StatusArea,
   StatusGestion,
 } from "../../types/models";
@@ -21,10 +22,13 @@ import { buttonStyles } from "../ui/styles";
 import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast.tsx";
 import { toDateKey } from "../../utils/dates";
+import { can } from "../../utils/permissions";
 import { matchesProducto, productosDe } from "../../utils/commercialWorkflow";
 import type { BitacoraGestionService } from "../../services/bitacoraGestion.service";
 
 interface GestionModuleProps {
+  /** Módulo del rol que da acceso a esta línea. */
+  module: ModuleKey;
   title: string;
   /** Etiqueta corta para el título del drawer ("Vida", "Salud", "Riesgos Generales"). */
   formLabel?: string;
@@ -48,6 +52,7 @@ const getStored = <T,>(key: string, fallback: T): T => {
 };
 
 export const GestionModule = ({
+  module,
   title,
   formLabel,
   statusArea,
@@ -60,6 +65,8 @@ export const GestionModule = ({
   const { user } = useAuth();
   const { toast } = useToast();
   const uid = user?.id ?? "";
+  const canEdit = user !== null && can(user, module, "editar");
+  const canDelete = user !== null && can(user, module, "total");
   const k = (suffix: string) => `${storageKey}_${suffix}_${uid}`;
 
   const [data, setData] = useState<Gestion[]>([]);
@@ -223,10 +230,12 @@ export const GestionModule = ({
       <PageHeader
         title={title}
         actions={
-          <button type="button" onClick={openCreate} className={buttonStyles.primary}>
-            <Plus size={15} />
-            Nueva gestión
-          </button>
+          canEdit && (
+            <button type="button" onClick={openCreate} className={buttonStyles.primary}>
+              <Plus size={15} />
+              Nueva gestión
+            </button>
+          )
         }
       />
 
@@ -275,12 +284,12 @@ export const GestionModule = ({
       <GestionTable
         data={filtered}
         isLoading={loading}
-        onEdit={openEdit}
-        onDelete={setDeleteTarget}
+        onEdit={canEdit ? openEdit : undefined}
+        onDelete={canDelete ? setDeleteTarget : undefined}
         onDetail={setDetailTarget}
         productArea={productArea}
         prospectMode={prospectMode}
-        onAddCotizacion={openAddCotizacion}
+        onAddCotizacion={canEdit ? openAddCotizacion : undefined}
       />
 
       <GestionFormDrawer
@@ -301,6 +310,7 @@ export const GestionModule = ({
         isOpen={!!detailTarget}
         onClose={() => setDetailTarget(null)}
         service={bitacoraService}
+        readOnly={!canEdit}
         esFia={Boolean(lineaFia)}
         isVida={productArea === "vida" || productArea === "fia_vida"}
       />

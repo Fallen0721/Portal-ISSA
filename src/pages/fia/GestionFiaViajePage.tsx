@@ -4,6 +4,7 @@ import { VentasFiaViajeBitacoraService } from "../../services/bitacoraGestion.se
 
 export const GestionFiaViajePage = () => (
   <GestionModule
+    module="ventas_fia_viaje"
     title="Gestión FIA Viaje"
     formLabel="FIA Viaje"
     statusArea="fia_viaje"

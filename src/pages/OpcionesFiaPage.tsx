@@ -170,8 +170,8 @@ export const OpcionesFiaPage = () => {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Opciones" />
-      <SubNav items={navItems} ariaLabel="Secciones de Opciones" />
+      <PageHeader title="Catálogos" />
+      <SubNav items={navItems} ariaLabel="Secciones de Catálogos" />
       {renderSection()}
     </div>
   );

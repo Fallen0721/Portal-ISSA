@@ -1,13 +1,14 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { getPool } from "../db.mjs";
+import { isAdmin } from "../permissions.mjs";
 import {
   assertCatalogPortal,
   asyncHandler,
   mapMeta,
   MAX_AMOUNT,
   parseAmount,
-  requireRole,
+  requireModule,
   requireText,
   sendError,
   toDbDateTime,
@@ -15,31 +16,23 @@ import {
 
 export const metasRouter = Router();
 
-// gerente_comercial administra las metas ISSA; los roles FIA las de FIA;
-// el admin global, ambas.
-const META_MANAGER_ROLES = [
-  "gerente_comercial",
-  "fia_gerente",
-  "fia_admin",
-  "admin",
-];
+// Las metas se administran desde Catálogos: cada rol, las de su portal; el
+// administrador, ambas.
+const requireMetas = requireModule("catalogos", "total");
 
 // Portal al que pertenece un tipo de meta: los de FIA llevan prefijo "fia_".
 const portalForMetaType = (tipo) => (String(tipo).startsWith("fia_") ? "fia" : "issa");
 
 metasRouter.get(
   "/",
-  requireRole(META_MANAGER_ROLES),
+  requireMetas,
   asyncHandler(async (req, res) => {
     const [rows] = await getPool().query(
       "SELECT * FROM metas_mensuales ORDER BY anio DESC, mes DESC",
     );
-    const isFiaRole = ["fia_gerente", "fia_admin"].includes(req.user.role);
-    const filtered = rows.filter((row) => {
-      const esFia = String(row.tipo_meta).startsWith("fia_");
-      if (req.user.role === "admin") return true;
-      return isFiaRole ? esFia : !esFia;
-    });
+    const filtered = rows.filter(
+      (row) => isAdmin(req.user) || portalForMetaType(row.tipo_meta) === req.user.portal,
+    );
     res.json(filtered.map(mapMeta));
   }),
 );
@@ -63,7 +56,7 @@ metasRouter.get(
 
 metasRouter.post(
   "/",
-  requireRole(META_MANAGER_ROLES),
+  requireMetas,
   asyncHandler(async (req, res) => {
     const id = randomUUID();
     const timestamp = toDbDateTime(new Date());
@@ -136,7 +129,7 @@ metasRouter.post(
 
 metasRouter.delete(
   "/:id",
-  requireRole(META_MANAGER_ROLES),
+  requireMetas,
   asyncHandler(async (req, res) => {
     const [rows] = await getPool().query(
       "SELECT tipo_meta FROM metas_mensuales WHERE id = ? LIMIT 1",

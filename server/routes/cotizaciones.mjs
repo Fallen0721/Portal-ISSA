@@ -1,7 +1,6 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { getPool, withTransaction } from "../db.mjs";
-import { getPermissionMap } from "../permissions.mjs";
 import {
   asyncHandler,
   canManageRecord,
@@ -13,20 +12,20 @@ import {
   toDbDateTime,
   upsertClienteDesdeCotizacion,
   parseJson,
+  requireModule,
 } from "../helpers.mjs";
 import { sincronizarCotizacion } from "./cotizaciones-gestion.mjs";
 
 export const cotizacionesRouter = Router();
 export const cotizacionesDraftRouter = Router();
 
+// Todo el cotizador depende del módulo; cada ruta revisa además el propietario.
+const requireCotizador = requireModule("cotizador_viaje", "editar");
+cotizacionesRouter.use(requireCotizador);
+
 cotizacionesRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    const permissions = getPermissionMap(req.user.role);
-    if (!permissions.cotizador_viaje.view) {
-      return sendError(res, 403, "No autorizado");
-    }
-
     const [rows] = await getPool().query(
       "SELECT * FROM cotizaciones_viaje ORDER BY actualizado_en DESC",
     );
@@ -42,10 +41,6 @@ cotizacionesRouter.get(
 cotizacionesRouter.get(
   "/:id",
   asyncHandler(async (req, res) => {
-    if (!getPermissionMap(req.user.role).cotizador_viaje.view) {
-      return sendError(res, 403, "No autorizado");
-    }
-
     const [rows] = await getPool().query(
       "SELECT * FROM cotizaciones_viaje WHERE id = ? LIMIT 1",
       [req.params.id],
@@ -65,11 +60,6 @@ cotizacionesRouter.get(
 );
 
 const saveCotizacion = async (req, res, currentQuoteId = null) => {
-  const permissions = getPermissionMap(req.user.role);
-  if (!permissions.cotizador_viaje.create && !permissions.cotizador_viaje.edit) {
-    return sendError(res, 403, "No autorizado");
-  }
-
   const quoteId = currentQuoteId ?? randomUUID();
   const [rows] = currentQuoteId
     ? await getPool().query(
@@ -204,6 +194,8 @@ cotizacionesRouter.post(
 
 cotizacionesRouter.post(
   "/:id/convertir-a-venta",
+  // Crea una venta: además del cotizador hace falta poder registrarlas.
+  requireModule("ventas", "editar"),
   asyncHandler(async (req, res) => {
     const [rows] = await getPool().query(
       "SELECT * FROM cotizaciones_viaje WHERE id = ? LIMIT 1",
@@ -356,12 +348,8 @@ cotizacionesDraftRouter.get(
 
 cotizacionesDraftRouter.put(
   "/",
+  requireCotizador,
   asyncHandler(async (req, res) => {
-    const permissions = getPermissionMap(req.user.role);
-    if (!permissions.cotizador_viaje.create && !permissions.cotizador_viaje.edit) {
-      return sendError(res, 403, "No autorizado");
-    }
-
     const updatedAtDate = new Date();
     const updatedAt = toDbDateTime(updatedAtDate);
     await getPool().query(

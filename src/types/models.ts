@@ -7,93 +7,56 @@ export const PORTAL_LABELS: Record<AppPortal, string> = {
   fia: "Portal FIA",
 };
 
-export type AppRole =
-  | "admin"
-  | "comercial"
-  | "daños"
-  | "personas"
-  | "gerente_comercial"
-  | "fia_admin"
-  | "fia_gerente"
-  | "fia_comercial";
+/** Módulos a los que un rol puede tener acceso (ver utils/permissions.ts). */
+export type ModuleKey =
+  | "dashboard"
+  | "ventas"
+  | "ventas_vida"
+  | "ventas_salud"
+  | "ventas_generales"
+  | "ventas_fia_salud"
+  | "ventas_fia_vida"
+  | "ventas_fia_viaje"
+  | "cotizaciones"
+  | "cotizador_viaje"
+  | "cotizador_vehiculo"
+  | "permisos"
+  | "catalogos";
 
-export const APP_ROLES: AppRole[] = [
-  "admin",
-  "comercial",
-  "daños",
-  "personas",
-  "gerente_comercial",
-  "fia_admin",
-  "fia_gerente",
-  "fia_comercial",
-];
+export type ModuleLevel = "ver" | "editar" | "total";
+export type RoleModules = Partial<Record<ModuleKey, ModuleLevel>>;
 
-export const ROLE_LABELS: Record<AppRole, string> = {
-  admin: "Administrador",
-  comercial: "Comercial",
-  daños: "Daños",
-  personas: "Personas",
-  gerente_comercial: "Gerente Comercial",
-  fia_admin: "Admin FIA",
-  fia_gerente: "Gerente FIA",
-  fia_comercial: "Comercial FIA",
-};
+/** Qué registros alcanza el rol dentro de sus módulos. */
+export type RoleScope = "propios" | "ver_todos" | "todos";
 
-/** Roles que pertenecen a cada portal (para formularios y validación). */
-export const ROLES_BY_PORTAL: Record<AppPortal, AppRole[]> = {
-  issa: ["admin", "comercial", "daños", "personas", "gerente_comercial"],
-  fia: ["fia_admin", "fia_gerente", "fia_comercial"],
-};
+export interface RoleInput {
+  name: string;
+  portal: AppPortal;
+  scope: RoleScope;
+  modules: RoleModules;
+}
 
-/** Portal al que pertenece un rol. `admin` es global; se ancla a ISSA. */
-export const portalForRole = (role: AppRole): AppPortal =>
-  ROLES_BY_PORTAL.fia.includes(role) ? "fia" : "issa";
+export interface Role extends RoleInput {
+  key: string;
+  /** Rol inicial del portal: se puede editar, no eliminar. */
+  isSystem: boolean;
+  userCount: number;
+}
 
 export interface AppUser {
   id: string;
   username: string;
   name: string;
   email: string;
-  role: AppRole;
+  /** Clave del rol. */
+  role: string;
+  roleName: string;
+  scope: RoleScope;
+  modules: RoleModules;
   portal: AppPortal;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface AuthSession {
-  userId: string;
-  role: AppRole;
-  loginAt: string;
-}
-
-export interface CrudPermission {
-  view: boolean;
-  create: boolean;
-  edit: boolean;
-  delete: boolean;
-}
-
-export interface PermissionMap {
-  dashboard: boolean;
-  ventas: CrudPermission;
-  cotizador_viaje: {
-    view: boolean;
-    create: boolean;
-    edit: boolean;
-    convert: boolean;
-  };
-  cotizador_vehiculo: {
-    view: boolean;
-    create: boolean;
-    edit: boolean;
-    delete: boolean;
-    /** Gestionar las tasas del cotizador (crear/editar/eliminar). Solo admin. */
-    manageRates: boolean;
-  };
-  permisos: CrudPermission;
-  usuarios: CrudPermission;
-  metas: { view: boolean; create: boolean; edit: boolean };
 }
 
 export interface CatalogItem {
@@ -522,8 +485,7 @@ export interface UserMutationInput {
   username: string;
   name: string;
   email: string;
-  role: AppRole;
-  portal: AppPortal;
+  role: string;
   password?: string;
   isActive: boolean;
 }

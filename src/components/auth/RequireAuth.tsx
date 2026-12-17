@@ -1,14 +1,17 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import { AppPortal, AppRole } from "../../types/models";
+import { AppPortal, ModuleKey } from "../../types/models";
 import { useAuth } from "../../hooks/useAuth";
+import { can, isAdmin } from "../../utils/permissions";
 
 interface RequireAuthProps {
-  allowedRoles?: AppRole[];
-  /** Restringe la rama a un portal; el admin global puede entrar a cualquiera. */
+  /** Basta con tener acceso a uno de estos módulos. */
+  modules?: readonly ModuleKey[];
+  adminOnly?: boolean;
+  /** Restringe la rama a un portal; el administrador puede entrar a cualquiera. */
   portal?: AppPortal;
 }
 
-export const RequireAuth = ({ allowedRoles, portal }: RequireAuthProps) => {
+export const RequireAuth = ({ modules, adminOnly = false, portal }: RequireAuthProps) => {
   const { user, initialized, portal: effectivePortal } = useAuth();
   const location = useLocation();
 
@@ -24,13 +27,10 @@ export const RequireAuth = ({ allowedRoles, portal }: RequireAuthProps) => {
     );
   }
 
-  if (portal && effectivePortal !== portal) {
-    return <Navigate to="/" replace />;
-  }
+  const allowed =
+    (!portal || effectivePortal === portal) &&
+    (!adminOnly || isAdmin(user)) &&
+    (!modules || modules.some((module) => can(user, module)));
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to="/" replace />;
-  }
-
-  return <Outlet />;
+  return allowed ? <Outlet /> : <Navigate to="/" replace />;
 };

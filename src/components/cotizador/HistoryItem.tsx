@@ -17,7 +17,8 @@ interface HistoryItemProps {
   onOpen: (quote: Cotizacion) => void;
   onDownload: (quote: Cotizacion) => void;
   onMarkFollowUp: (quote: Cotizacion) => void;
-  onConvert: (quote: Cotizacion) => void;
+  /** Sin permiso para registrar ventas no se ofrece. */
+  onConvert?: (quote: Cotizacion) => void;
   onDiscard: (quote: Cotizacion) => void;
 }
 
@@ -108,7 +109,7 @@ export const HistoryItem = ({
             Descartar
           </button>
         )}
-        {!quote.convertedVentaId && quote.status !== "descartada" && (
+        {onConvert && !quote.convertedVentaId && quote.status !== "descartada" && (
           <button type="button" onClick={() => onConvert(quote)} className={`${buttonStyles.primary} sm:ml-auto`}>
             <Send size={15} />
             Convertir a venta

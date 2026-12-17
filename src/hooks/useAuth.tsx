@@ -6,13 +6,13 @@ import {
   useState,
 } from "react";
 import { Loader2 } from "lucide-react";
-import { AppPortal, AppUser, PermissionMap } from "../types/models";
+import { AppPortal, AppUser } from "../types/models";
 import { AuthService } from "../services/auth.service";
+import { isAdmin } from "../utils/permissions";
 
 interface AuthContextValue {
   initialized: boolean;
   user: AppUser | null;
-  permissions: PermissionMap | null;
   /** Portal efectivo: el del usuario, o el que el admin global tenga activo. */
   portal: AppPortal;
   /** True cuando el usuario puede alternar entre portales (admin global). */
@@ -78,21 +78,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const canSwitchPortal = user?.role === "admin";
+  const canSwitchPortal = user !== null && isAdmin(user);
   const portal: AppPortal = canSwitchPortal
     ? activePortal
     : (user?.portal ?? "issa");
-
-  const permissions = useMemo(
-    () => (user ? AuthService.getPermissionMap(user.role) : null),
-    [user],
-  );
 
   const value = useMemo(
     () => ({
       initialized,
       user,
-      permissions,
       portal,
       canSwitchPortal,
       setActivePortal,
@@ -100,7 +94,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       logout,
       refreshUser,
     }),
-    [initialized, permissions, user, portal, canSwitchPortal],
+    [initialized, user, portal, canSwitchPortal],
   );
 
   if (!initialized) {

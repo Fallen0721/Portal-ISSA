@@ -4,7 +4,6 @@ import { navItemsFor } from "../components/layout/navigation";
 import { BLUEPRINT_STYLE } from "../components/ui/blueprint";
 import { textStyles } from "../components/ui/styles";
 import { useAuth } from "../hooks/useAuth";
-import { ROLE_LABELS } from "../types/models";
 import { formatDate, todayKey } from "../utils/dates";
 
 const saludo = () => {
@@ -19,7 +18,7 @@ export const InicioPage = () => {
   const { user, portal } = useAuth();
   if (!user) return null;
 
-  const items = navItemsFor(portal, user.role);
+  const items = navItemsFor(portal, user);
   const fecha = formatDate(todayKey(), "EEEE d 'de' MMMM 'de' yyyy");
 
   return (
@@ -31,7 +30,7 @@ export const InicioPage = () => {
             {saludo()}, {user.name.split(" ")[0]}
           </h1>
           <p className="mt-2 text-[14px] leading-5 text-white/70">
-            <span className="inline-block first-letter:uppercase">{fecha}</span> · {ROLE_LABELS[user.role]}
+            <span className="inline-block first-letter:uppercase">{fecha}</span> · {user.roleName}
           </p>
         </div>
       </section>

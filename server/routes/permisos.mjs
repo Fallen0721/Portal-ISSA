@@ -1,34 +1,37 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { getPool } from "../db.mjs";
+import { can, isAdmin } from "../permissions.mjs";
 import {
   assertDateOrder,
   asyncHandler,
   badRequest,
   dateOnlyToDbDateTime,
-  getActiveAdminIds,
+  getActiveUserIds,
   insertNotifications,
   mapPermiso,
   normalizeText,
   optionalText,
+  requireModule,
   requireText,
   sendError,
   toDbDateTime,
 } from "../helpers.mjs";
 
 export const permisosRouter = Router();
+permisosRouter.use(requireModule("permisos", "editar"));
 
 const PERMISO_TIPOS = ["PERMISO", "VACACIONES", "INCAPACIDAD", "OTRO"];
 const PERMISO_STATUSES = ["SOLICITADO", "APROBADO", "RECHAZADO", "CANCELADO"];
 const TEXT_MAX = 5000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Quién administra las solicitudes de otros: el admin global (ambos portales)
-// y el admin FIA (solo las del portal FIA).
-const isPermisoManager = (user) => user.role === "admin" || user.role === "fia_admin";
+// Quién administra las solicitudes de otros: el administrador (ambos portales)
+// y los roles con control total del módulo (solo las de su portal).
+const isPermisoManager = (user) => can(user, "permisos", "total");
 
 const canManageOwnerPortal = (user, ownerPortal) =>
-  user.role === "admin" || (user.role === "fia_admin" && ownerPortal === "fia");
+  isAdmin(user) || (isPermisoManager(user) && ownerPortal === user.portal);
 
 const getUserPortal = async (userId) => {
   if (!userId) return null;
@@ -71,17 +74,9 @@ const resolveDates = (fechaInicioRaw, fechaFinRaw) => {
   return { fechaInicio, fechaFin, dias: calculateDays(fechaInicio, fechaFin) };
 };
 
-// Notifica a quienes aprueban: admins globales y, si el solicitante es de
-// FIA, también a los admins FIA.
-const getApproverIds = async (ownerPortal) => {
-  const adminIds = await getActiveAdminIds();
-  if (ownerPortal !== "fia") return adminIds;
-
-  const [rows] = await getPool().query(
-    "SELECT id FROM usuarios WHERE rol = 'fia_admin' AND activo = 1",
-  );
-  return [...new Set([...adminIds, ...rows.map((row) => row.id)])];
-};
+// Notifica a quienes aprueban las solicitudes de ese portal.
+const getApproverIds = (ownerPortal) =>
+  getActiveUserIds((user) => canManageOwnerPortal(user, ownerPortal));
 
 permisosRouter.get(
   "/",
@@ -90,12 +85,12 @@ permisosRouter.get(
     const params = [];
     const filters = [];
 
-    if (req.user.role === "fia_admin") {
-      filters.push("(u.portal = 'fia' OR p.usuario_propietario_id = ?)");
-      params.push(req.user.id);
-    } else if (req.user.role !== "admin") {
+    if (!isPermisoManager(req.user)) {
       filters.push("p.usuario_propietario_id = ?");
       params.push(req.user.id);
+    } else if (!isAdmin(req.user)) {
+      filters.push("(u.portal = ? OR p.usuario_propietario_id = ?)");
+      params.push(req.user.portal, req.user.id);
     }
 
     if (req.query.status) {

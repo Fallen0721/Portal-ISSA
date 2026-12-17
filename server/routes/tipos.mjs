@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { getPool } from "../db.mjs";
-import { catalogManagerRoles } from "../permissions.mjs";
 import {
   asyncHandler,
   mapCatalogItem,
   normalizeText,
-  requireRole,
+  requireModule,
   sendError,
   toDbDateTime,
 } from "../helpers.mjs";
@@ -25,7 +24,7 @@ tiposRouter.get(
 
 tiposRouter.post(
   "/",
-  requireRole(catalogManagerRoles),
+  requireModule("catalogos", "total"),
   asyncHandler(async (req, res) => {
     const nombre = normalizeText(req.body?.nombre);
     if (!nombre) return sendError(res, 400, "El nombre es obligatorio");
@@ -53,7 +52,7 @@ tiposRouter.post(
 
 tiposRouter.put(
   "/:id",
-  requireRole(catalogManagerRoles),
+  requireModule("catalogos", "total"),
   asyncHandler(async (req, res) => {
     const { id } = req.params;
     const nombre = normalizeText(req.body?.nombre);
@@ -82,7 +81,7 @@ tiposRouter.put(
 
 tiposRouter.delete(
   "/:id",
-  requireRole(catalogManagerRoles),
+  requireModule("catalogos", "total"),
   asyncHandler(async (req, res) => {
     const { id } = req.params;
     const [result] = await getPool().query(

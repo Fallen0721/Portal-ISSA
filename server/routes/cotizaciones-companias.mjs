@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { getPool } from "../db.mjs";
-import { asyncHandler, canViewRecord, sendError } from "../helpers.mjs";
+import { can } from "../permissions.mjs";
+import { asyncHandler, canViewRecord, requireModule } from "../helpers.mjs";
 import { GESTIONES_ISSA } from "./cotizaciones-gestion.mjs";
 
 // Cotizaciones por compañía del portal ISSA: una fila por cotización, con los
@@ -9,16 +10,6 @@ import { GESTIONES_ISSA } from "./cotizaciones-gestion.mjs";
 export const cotizacionesCompaniasRouter = Router();
 
 const TODAS = Object.keys(GESTIONES_ISSA);
-// Las mismas líneas que cada rol ya ve en sus gestiones.
-const TABLAS_POR_ROL = {
-  admin: TODAS,
-  gerente_comercial: TODAS,
-  comercial: ["ventas"],
-  personas: ["ventas_vida", "ventas_salud"],
-  daños: ["ventas_generales"],
-};
-// En Gestión Comercial cada quien ve solo lo suyo (igual que GET /ventas).
-const SOLO_PROPIAS = ["ventas"];
 
 const iso = (value) => (value ? new Date(value).toISOString() : null);
 
@@ -36,9 +27,10 @@ const estadoEfectivo = (row) => {
 
 cotizacionesCompaniasRouter.get(
   "/",
+  requireModule("cotizaciones"),
   asyncHandler(async (req, res) => {
-    const tablas = TABLAS_POR_ROL[req.user.role];
-    if (!tablas) return sendError(res, 403, "No autorizado");
+    // Las mismas líneas y registros que el rol ya ve en sus gestiones.
+    const tablas = TODAS.filter((tabla) => can(req.user, tabla));
 
     const grupos = await Promise.all(
       tablas.map(async (tabla) => {
@@ -53,10 +45,7 @@ cotizacionesCompaniasRouter.get(
           [tabla],
         );
         return rows
-          .filter(
-            (row) =>
-              !SOLO_PROPIAS.includes(tabla) || canViewRecord(req.user, row.usuario_propietario_id),
-          )
+          .filter((row) => canViewRecord(req.user, row.usuario_propietario_id))
           .map((row) => ({
             id: row.id,
             registroId: row.registro_id,

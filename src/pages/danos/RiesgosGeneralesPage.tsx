@@ -4,6 +4,7 @@ import { VentasGeneralesBitacoraService } from "../../services/bitacoraGestion.s
 
 export const RiesgosGeneralesPage = () => (
   <GestionModule
+    module="ventas_generales"
     title="Riesgos Generales"
     formLabel="Riesgos Generales"
     statusArea="danos"

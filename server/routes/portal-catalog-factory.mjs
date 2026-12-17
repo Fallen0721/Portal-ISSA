@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { getPool } from "../db.mjs";
-import { catalogManagerRoles } from "../permissions.mjs";
 import {
   assertCatalogPortal,
   asyncHandler,
   mapCatalogItem,
-  requireRole,
+  requireModule,
   requireText,
   resolveCatalogPortal,
   sendError,
@@ -46,7 +45,7 @@ export const createPortalCatalogRouter = ({ table, duplicateMessage, notFoundMes
 
   router.post(
     "/",
-    requireRole(catalogManagerRoles),
+    requireModule("catalogos", "total"),
     asyncHandler(async (req, res) => {
       const nombre = requireText(req.body?.nombre, "El nombre", 190);
       const portal = resolveCatalogPortal(req);
@@ -69,7 +68,7 @@ export const createPortalCatalogRouter = ({ table, duplicateMessage, notFoundMes
 
   router.put(
     "/:id",
-    requireRole(catalogManagerRoles),
+    requireModule("catalogos", "total"),
     asyncHandler(async (req, res) => {
       const { id } = req.params;
       const nombre = requireText(req.body?.nombre, "El nombre", 190);
@@ -93,7 +92,7 @@ export const createPortalCatalogRouter = ({ table, duplicateMessage, notFoundMes
 
   router.delete(
     "/:id",
-    requireRole(catalogManagerRoles),
+    requireModule("catalogos", "total"),
     asyncHandler(async (req, res) => {
       const { id } = req.params;
       const current = await findItem(id);

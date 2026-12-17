@@ -15,10 +15,11 @@ import { PermisoFormDrawer } from "../components/forms/PermisoFormDrawer";
 import { ConfirmDialog } from "../components/forms/ConfirmDialog";
 import { useToast } from "../hooks/useToast";
 import { useAuth } from "../hooks/useAuth";
+import { can } from "../utils/permissions";
 
 export const PermisosPage = () => {
   const { user } = useAuth();
-  const isAdmin = user?.role === "admin" || user?.role === "fia_admin";
+  const canApprove = user !== null && can(user, "permisos", "total");
   const [data, setData] = useState<PermisoLaboral[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<PermisoStatus | "">("");
@@ -107,7 +108,7 @@ export const PermisosPage = () => {
   return (
     <div className="space-y-4">
       <PageHeader
-        title={isAdmin ? "Permisos y vacaciones" : "Mis solicitudes"}
+        title={canApprove ? "Permisos y vacaciones" : "Mis solicitudes"}
         actions={
           <button
             type="button"

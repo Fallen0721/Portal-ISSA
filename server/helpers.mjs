@@ -8,11 +8,11 @@ import {
 import { config } from "./config.mjs";
 import { getPool } from "./db.mjs";
 import {
+  can,
   canManageOwnedRecord,
   canViewOwnedRecord,
-  portalForRole,
+  isAdmin,
   portals,
-  roles,
 } from "./permissions.mjs";
 
 // Error con código HTTP: el manejador global de index.mjs responde con ese
@@ -230,16 +230,36 @@ export const asyncHandler = (handler) => async (req, res, next) => {
   }
 };
 
+// Usuario con los datos de su rol: lo que espera `mapUser`.
+export const USER_SQL = `
+  SELECT u.*, r.nombre AS rol_nombre, r.alcance AS rol_alcance, r.modulos AS rol_modulos
+  FROM usuarios u
+  LEFT JOIN roles r ON r.clave = u.rol`;
+
 export const mapUser = (row) => ({
   id: row.id,
   username: row.nombre_usuario,
   name: row.nombre_completo,
   email: row.correo,
   role: row.rol,
+  roleName: row.rol_nombre ?? row.rol,
+  // Sin rol registrado no hay acceso a ningún módulo.
+  scope: row.rol_alcance ?? "propios",
+  modules: parseJson(row.rol_modulos, {}),
   portal: row.portal ?? "issa",
   isActive: Boolean(row.activo),
   createdAt: new Date(row.creado_en).toISOString(),
   updatedAt: new Date(row.actualizado_en).toISOString(),
+});
+
+export const mapRole = (row) => ({
+  key: row.clave,
+  name: row.nombre,
+  portal: row.portal,
+  scope: row.alcance,
+  modules: parseJson(row.modulos, {}),
+  isSystem: Boolean(row.es_sistema),
+  userCount: Number(row.usuarios ?? 0),
 });
 
 export const mapVenta = (row) => ({
@@ -465,12 +485,6 @@ export const sanitizeCompensationFields = () => ({
   primaBasicaCompensable: null,
 });
 
-export const assertRole = (role) => {
-  if (!roles.includes(role)) {
-    throw badRequest("Rol inválido");
-  }
-};
-
 export const assertPortal = (portal) => {
   if (!portals.includes(portal)) {
     throw badRequest("Portal inválido");
@@ -482,7 +496,7 @@ export const assertPortal = (portal) => {
 export const resolveCatalogPortal = (req) => {
   const requested = normalizeText(req.query?.portal || req.body?.portal);
   if (portals.includes(requested)) return requested;
-  return req.user?.role === "admin" ? "issa" : req.user?.portal ?? "issa";
+  return isAdmin(req.user) ? "issa" : req.user.portal;
 };
 
 // Portal de un área de catálogo/status: "fia", "fia_viaje", "fia_salud,..." →
@@ -494,11 +508,10 @@ export const portalForArea = (area) =>
     ? "fia"
     : "issa";
 
-// Solo el admin global administra catálogos de ambos portales; gerentes y el
-// admin FIA, únicamente los de su portal.
+// Solo el administrador maneja catálogos de ambos portales; el resto,
+// únicamente los de su portal.
 export const assertCatalogPortal = (user, portal) => {
-  if (user.role === "admin") return;
-  if (portalForRole(user.role) !== portal) {
+  if (!isAdmin(user) && user.portal !== portal) {
     throw new HttpError(403, "No autorizado para administrar catálogos de otro portal");
   }
 };
@@ -577,12 +590,8 @@ export const getCurrentUserFromRequest = async (req) => {
 
   const [rows] = await getPool().query(
     `
-    SELECT
-      s.id AS sesion_id,
-      s.expira_en,
-      u.*
-    FROM sesiones s
-    INNER JOIN usuarios u ON u.id = s.usuario_id
+    ${USER_SQL}
+    INNER JOIN sesiones s ON s.usuario_id = u.id
     WHERE s.id = ? AND s.expira_en > NOW()
     LIMIT 1
     `,
@@ -608,32 +617,13 @@ export const requireAuth = asyncHandler(async (req, res, next) => {
   next();
 });
 
-export const requireRole = (rolesAllowed) =>
-  asyncHandler(async (req, res, next) => {
-    if (!req.user) {
-      return sendError(res, 401, "Se requiere iniciar sesión");
-    }
+/** Deja pasar solo al administrador. */
+export const requireAdmin = (req, res, next) =>
+  isAdmin(req.user) ? next() : sendError(res, 403, "No autorizado");
 
-    if (!rolesAllowed.includes(req.user.role)) {
-      return sendError(res, 403, "No autorizado");
-    }
-
-    next();
-  });
-
-// `admin` es global y puede operar sobre cualquier portal.
-export const requirePortal = (portal) =>
-  asyncHandler(async (req, res, next) => {
-    if (!req.user) {
-      return sendError(res, 401, "Se requiere iniciar sesión");
-    }
-
-    if (req.user.role !== "admin" && req.user.portal !== portal) {
-      return sendError(res, 403, "No autorizado");
-    }
-
-    next();
-  });
+/** Exige al menos `nivel` en un módulo del rol. */
+export const requireModule = (modulo, nivel = "ver") => (req, res, next) =>
+  can(req.user, modulo, nivel) ? next() : sendError(res, 403, "No autorizado");
 
 export const canManageRecord = canManageOwnedRecord;
 export const canViewRecord = canViewOwnedRecord;
@@ -647,17 +637,17 @@ export const buildUserSearchClause = (search) => {
   return {
     sql: `
       WHERE
-        LOWER(nombre_completo) LIKE ? OR
-        LOWER(correo) LIKE ? OR
-        LOWER(nombre_usuario) LIKE ? OR
-        LOWER(rol) LIKE ?
+        LOWER(u.nombre_completo) LIKE ? OR
+        LOWER(u.correo) LIKE ? OR
+        LOWER(u.nombre_usuario) LIKE ? OR
+        LOWER(r.nombre) LIKE ?
     `,
     params: [query, query, query, query],
   };
 };
 
 export const getUserById = async (id, executor = getPool()) => {
-  const [rows] = await executor.query("SELECT * FROM usuarios WHERE id = ? LIMIT 1", [id]);
+  const [rows] = await executor.query(`${USER_SQL} WHERE u.id = ? LIMIT 1`, [id]);
   return rows[0] ? mapUser(rows[0]) : null;
 };
 
@@ -862,18 +852,10 @@ export const resolveOwnerFromVendorName = async (vendedor) => {
   return rows[0] ? mapUser(rows[0]) : null;
 };
 
-export const getActiveAdminIds = async () => {
-  const [rows] = await getPool().query(
-    "SELECT id FROM usuarios WHERE rol = 'admin' AND activo = 1",
-  );
-  return rows.map((row) => row.id);
-};
-
-export const getActiveGerenteIds = async () => {
-  const [rows] = await getPool().query(
-    "SELECT id FROM usuarios WHERE rol = 'gerente_comercial' AND activo = 1",
-  );
-  return rows.map((row) => row.id);
+/** Ids de los usuarios activos que cumplen una condición sobre su rol. */
+export const getActiveUserIds = async (matches) => {
+  const [rows] = await getPool().query(`${USER_SQL} WHERE u.activo = 1`);
+  return rows.map(mapUser).filter(matches).map((user) => user.id);
 };
 
 export const insertNotifications = async (

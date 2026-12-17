@@ -12,6 +12,7 @@ import {
 } from "../../types/models";
 import { calculateDays, toDateKey, todayKey } from "../../utils/dates";
 import { useAuth } from "../../hooks/useAuth";
+import { can } from "../../utils/permissions";
 
 interface PermisoFormDrawerProps {
   isOpen: boolean;
@@ -28,8 +29,8 @@ export const PermisoFormDrawer = ({
   initialData,
 }: PermisoFormDrawerProps) => {
   const { user } = useAuth();
-  // Admin global y admin FIA gestionan las solicitudes de su equipo.
-  const isAdmin = user?.role === "admin" || user?.role === "fia_admin";
+  // Quien aprueba también registra solicitudes a nombre de otros.
+  const canApprove = user !== null && can(user, "permisos", "total");
 
   const buildEmptyForm = (): PermisoMutationInput => ({
     empleado: user?.name ?? "",
@@ -116,7 +117,7 @@ export const PermisoFormDrawer = ({
           label="Empleado"
           value={formData.empleado}
           onChange={(event) => handleChange("empleado", event.target.value)}
-          disabled={!isAdmin}
+          disabled={!canApprove}
           maxLength={190}
           required
         />
@@ -179,7 +180,7 @@ export const PermisoFormDrawer = ({
           required
         />
 
-        {isAdmin && (
+        {canApprove && (
           <SelectField
             label="Estado"
             value={formData.status}

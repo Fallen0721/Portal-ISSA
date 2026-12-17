@@ -4,6 +4,7 @@ import { VentasFiaSaludBitacoraService } from "../../services/bitacoraGestion.se
 
 export const GestionFiaSaludPage = () => (
   <GestionModule
+    module="ventas_fia_salud"
     title="Gestión FIA Salud"
     formLabel="FIA Salud"
     statusArea="fia"

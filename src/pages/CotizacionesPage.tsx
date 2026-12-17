@@ -166,7 +166,7 @@ export const CotizacionesPage = () => {
       <PageHeader
         title="Cotizaciones por compañía"
         description={
-          user?.role === "comercial"
+          user?.scope === "propios"
             ? "Solo las tuyas. Toca una compañía para ver el detalle y descargar su Excel."
             : "Toca una compañía para ver el detalle y descargar el Excel que se le envía."
         }

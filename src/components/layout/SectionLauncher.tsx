@@ -23,7 +23,7 @@ export const SectionLauncher = () => {
   }, [open]);
 
   if (!user) return null;
-  const items = navItemsFor(portal, user.role);
+  const items = navItemsFor(portal, user);
   const close = () => setOpen(false);
 
   return (

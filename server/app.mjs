@@ -7,6 +7,7 @@ import { config } from "./config.mjs";
 import { requireAuth, sendError } from "./helpers.mjs";
 import { authRouter } from "./routes/auth.mjs";
 import { usersRouter } from "./routes/users.mjs";
+import { rolesRouter } from "./routes/roles.mjs";
 import { ventasRouter } from "./routes/ventas.mjs";
 import { permisosRouter } from "./routes/permisos.mjs";
 import { cotizacionesDraftRouter, cotizacionesRouter } from "./routes/cotizaciones.mjs";
@@ -95,6 +96,7 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/auth", authRouter);
 app.use("/api", requireAuth);
 app.use("/api/usuarios", usersRouter);
+app.use("/api/roles", rolesRouter);
 app.use("/api/ventas", ventasRouter);
 app.use("/api/permisos", permisosRouter);
 app.use("/api/cotizaciones", cotizacionesRouter);

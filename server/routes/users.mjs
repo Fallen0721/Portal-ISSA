@@ -1,51 +1,34 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { getPool } from "../db.mjs";
-import { portalForRole } from "../permissions.mjs";
+import { isAdmin } from "../permissions.mjs";
 import {
-  assertPortal,
-  assertRole,
   assertValidEmail,
   assertValidPassword,
   asyncHandler,
+  badRequest,
   booleanToTinyInt,
   buildUserSearchClause,
   generateUsernameFromName,
   getUserById,
   hashPassword,
+  mapUser,
   normalizeEmail,
   normalizeText,
-  requireRole,
+  requireAdmin,
   requireText,
   sendError,
   toDbDateTime,
+  USER_SQL,
 } from "../helpers.mjs";
 
 export const usersRouter = Router();
 
-// Roles que pueden administrar usuarios y hasta qué portal alcanzan.
-const USER_MANAGER_ROLES = ["admin", "fia_admin"];
-
-// Valida que el portal recibido sea coherente con el rol y con quien lo edita.
-// Devuelve el portal efectivo o lanza un Error con mensaje para el cliente.
-const resolveTargetPortal = (actor, role, requestedPortal) => {
-  const rolePortal = portalForRole(role);
-
-  if (actor.role === "fia_admin") {
-    if (rolePortal !== "fia") {
-      throw new Error("Un Admin FIA solo puede gestionar usuarios del portal FIA");
-    }
-    return "fia";
-  }
-
-  // admin: puede cualquier portal, pero debe coincidir con el rol elegido
-  // (salvo `admin`, que es global y se ancla a ISSA).
-  const portal = requestedPortal || rolePortal;
-  assertPortal(portal);
-  if (role !== "admin" && portal !== rolePortal) {
-    throw new Error("El portal no corresponde al rol seleccionado");
-  }
-  return portal;
+// El portal del usuario es el de su rol (el administrador, global, se ancla a ISSA).
+const getRolePortal = async (role) => {
+  const [rows] = await getPool().query("SELECT portal FROM roles WHERE clave = ? LIMIT 1", [role]);
+  if (!rows[0]) throw badRequest("El rol seleccionado no existe");
+  return rows[0].portal;
 };
 
 // Genera un username libre a partir del nombre: "jperez", "jperez2", ...
@@ -68,22 +51,7 @@ const generateUniqueUsername = async (name) => {
 usersRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    // admin y gerente_comercial ven todos los usuarios de su ámbito.
-    // personas, daños y los roles FIA solo leen la lista (la necesitan para el
-    // dropdown "Vendedor" en Gestión).
-    const readerRoles = [
-      "admin",
-      "gerente_comercial",
-      "personas",
-      "daños",
-      "fia_admin",
-      "fia_gerente",
-      "fia_comercial",
-    ];
-    if (!readerRoles.includes(req.user.role)) {
-      return sendError(res, 403, "No autorizado");
-    }
-
+    // Todos leen la lista de su portal: alimenta el selector "Vendedor".
     const search = normalizeText(req.query.search);
     const { sql, params } = buildUserSearchClause(search);
 
@@ -91,14 +59,14 @@ usersRouter.get(
     // solo ve usuarios de su propio portal.
     const filters = [];
     const filterParams = [];
-    if (req.user.role === "admin") {
+    if (isAdmin(req.user)) {
       const requestedPortal = normalizeText(req.query.portal);
       if (requestedPortal === "issa" || requestedPortal === "fia") {
-        filters.push("portal = ?");
+        filters.push("u.portal = ?");
         filterParams.push(requestedPortal);
       }
     } else {
-      filters.push("portal = ?");
+      filters.push("u.portal = ?");
       filterParams.push(req.user.portal);
     }
 
@@ -109,31 +77,20 @@ usersRouter.get(
 
     const [rows] = await getPool().query(
       `
-      SELECT *
-      FROM usuarios
+      ${USER_SQL}
       ${whereSql}
-      ORDER BY nombre_completo ASC
+      ORDER BY u.nombre_completo ASC
       `,
       [...filterParams, ...params],
     );
 
-    res.json(rows.map((row) => ({
-      id: row.id,
-      username: row.nombre_usuario,
-      name: row.nombre_completo,
-      email: row.correo,
-      role: row.rol,
-      portal: row.portal ?? "issa",
-      isActive: Boolean(row.activo),
-      createdAt: new Date(row.creado_en).toISOString(),
-      updatedAt: new Date(row.actualizado_en).toISOString(),
-    })));
+    res.json(rows.map(mapUser));
   }),
 );
 
 usersRouter.post(
   "/",
-  requireRole(USER_MANAGER_ROLES),
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const name = requireText(req.body?.name, "El nombre", 160);
     const username = await generateUniqueUsername(name);
@@ -149,14 +106,8 @@ usersRouter.post(
 
     assertValidEmail(email);
     assertValidPassword(password);
-    assertRole(role);
 
-    let portal;
-    try {
-      portal = resolveTargetPortal(req.user, role, normalizeText(req.body?.portal));
-    } catch (error) {
-      return sendError(res, 400, error.message);
-    }
+    const portal = await getRolePortal(role);
 
     const [duplicates] = await getPool().query(
       `
@@ -199,16 +150,12 @@ usersRouter.post(
 
 usersRouter.put(
   "/:id",
-  requireRole(USER_MANAGER_ROLES),
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const userId = req.params.id;
     const existingUser = await getUserById(userId);
     if (!existingUser) {
       return sendError(res, 404, "Usuario no encontrado");
-    }
-
-    if (req.user.role === "fia_admin" && existingUser.portal !== "fia") {
-      return sendError(res, 403, "No autorizado");
     }
 
     const name = requireText(req.body?.name, "El nombre", 160);
@@ -227,14 +174,8 @@ usersRouter.put(
 
     assertValidEmail(email);
     if (password) assertValidPassword(password);
-    assertRole(role);
 
-    let portal;
-    try {
-      portal = resolveTargetPortal(req.user, role, normalizeText(req.body?.portal));
-    } catch (error) {
-      return sendError(res, 400, error.message);
-    }
+    const portal = await getRolePortal(role);
 
     if (existingUser.id === req.user.id && (!isActive || role !== existingUser.role)) {
       return sendError(
@@ -289,16 +230,12 @@ usersRouter.put(
 
 usersRouter.post(
   "/:id/toggle-activo",
-  requireRole(USER_MANAGER_ROLES),
+  requireAdmin,
   asyncHandler(async (req, res) => {
     const userId = req.params.id;
     const currentUser = await getUserById(userId);
     if (!currentUser) {
       return sendError(res, 404, "Usuario no encontrado");
-    }
-
-    if (req.user.role === "fia_admin" && currentUser.portal !== "fia") {
-      return sendError(res, 403, "No autorizado");
     }
 
     if (currentUser.id === req.user.id) {

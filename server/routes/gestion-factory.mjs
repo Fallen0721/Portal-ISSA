@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { getPool } from "../db.mjs";
+import { can, canManageAll } from "../permissions.mjs";
 import {
   assertCommercialDateOrder,
   assertCurrency,
@@ -33,18 +34,6 @@ import {
   getChosenCotizacion,
   sincronizarCotizacion,
 } from "./cotizaciones-gestion.mjs";
-
-const ELEVATED_ROLES = ["admin", "gerente_comercial", "fia_admin", "fia_gerente"];
-// Roles que pueden elegir el nombre del vendedor (aunque no cambien el propietario).
-const CAN_ASSIGN_VENDOR = [
-  "admin",
-  "gerente_comercial",
-  "personas",
-  "daños",
-  "fia_admin",
-  "fia_gerente",
-  "fia_comercial",
-];
 
 const OBSERVACIONES_MAX = 5000;
 
@@ -138,7 +127,6 @@ const resolvePrimaNeta = (explicit, primaPlaneada, primaBasica) => {
 export const createGestionRouter = ({
   tableName,
   area,
-  allowedRoles,
   bitacoraTable,
   // Columnas propias de una línea (ej. FIA Salud: deducible, fecha_renovacion).
   // Cada entrada: { column, bodyKey, type: "date" | "number" | "string", label,
@@ -148,9 +136,6 @@ export const createGestionRouter = ({
   dateRules = [],
   // FIA no usa los campos de compat de alianza/agente/ramo/oficial de negocios.
   includeLegacyFields = true,
-  // Si es true, el rol operativo (ej. fia_comercial) solo ve sus propias
-  // gestiones; gerente/admin ven todas (paridad con Gestión Comercial de ISSA).
-  restrictViewByOwner = false,
   // Portal ISSA: prospectos sin producto/compañía hasta cotizar, fecha de
   // prospecto editable y varias cotizaciones (una por compañía) por gestión.
   prospectMode = false,
@@ -166,28 +151,28 @@ export const createGestionRouter = ({
     ...mapExtraColumns(row, extraColumns),
   });
 
-  const guard = (req, res) => {
-    if (!allowedRoles.includes(req.user.role)) {
+  // Cada tabla de gestiones es un módulo del mismo nombre en los roles.
+  const guard = (req, res, nivel) => {
+    if (!can(req.user, tableName, nivel)) {
       sendError(res, 403, "No autorizado");
       return false;
     }
     return true;
   };
 
-  const canView = (user, record) =>
-    !restrictViewByOwner || canViewRecord(user, record.ownerUserId);
+  const canView = (user, record) => canViewRecord(user, record.ownerUserId);
 
   // Resuelve el vendedor/propietario.
-  // - Elevated (admin/gerente): pueden cambiar propietario Y nombre de vendedor.
-  // - personas/daños/roles FIA: pueden elegir el nombre del vendedor del catálogo
-  //   pero el propietario siempre es su propio usuario.
-  // - Resto: tanto propietario como nombre de vendedor quedan como fallback.
+  // - Quien lleva los registros de todos puede cambiar propietario y vendedor.
+  // - El resto elige el nombre del vendedor del catálogo, pero el propietario
+  //   sigue siendo quien creó el registro.
   const resolveOwner = async (req, fallbackOwnerId, fallbackVendorName) => {
     const requestedVendor = optionalText(req.body?.vendedor, "Vendedor", 190);
     const allowed = [fallbackVendorName, req.user.name].filter(Boolean);
 
-    if (ELEVATED_ROLES.includes(req.user.role)) {
-      await assertVendorAllowed(requestedVendor, { portal, allowed });
+    await assertVendorAllowed(requestedVendor, { portal, allowed });
+
+    if (canManageAll(req.user)) {
       const resolved = await resolveOwnerFromVendorName(requestedVendor);
       const ownerUserId = req.body?.ownerUserId ?? resolved?.id ?? fallbackOwnerId;
       if (ownerUserId !== fallbackOwnerId) await assertUserExists(ownerUserId);
@@ -196,17 +181,10 @@ export const createGestionRouter = ({
       return { ownerUserId, vendorName };
     }
 
-    if (CAN_ASSIGN_VENDOR.includes(req.user.role)) {
-      // Guardar el nombre elegido del catálogo, pero el propietario sigue siendo
-      // el usuario que está creando/editando.
-      await assertVendorAllowed(requestedVendor, { portal, allowed });
-      return {
-        ownerUserId: fallbackOwnerId,
-        vendorName: requestedVendor || fallbackVendorName,
-      };
-    }
-
-    return { ownerUserId: fallbackOwnerId, vendorName: fallbackVendorName };
+    return {
+      ownerUserId: fallbackOwnerId,
+      vendorName: requestedVendor || fallbackVendorName,
+    };
   };
 
   // Registra en la bitácora el cambio de status (paridad con el historial de Ventas).
@@ -256,7 +234,7 @@ export const createGestionRouter = ({
   router.get(
     "/",
     asyncHandler(async (req, res) => {
-      if (!guard(req, res)) return;
+      if (!guard(req, res, "ver")) return;
 
       const [rows] = await getPool().query(
         `SELECT * FROM ${tableName} ORDER BY fecha_ingreso DESC`,
@@ -268,7 +246,7 @@ export const createGestionRouter = ({
   router.get(
     "/:id",
     asyncHandler(async (req, res) => {
-      if (!guard(req, res)) return;
+      if (!guard(req, res, "ver")) return;
 
       const gestion = await findRecord(req.params.id);
       if (!gestion) return res.status(404).json(null);
@@ -282,7 +260,7 @@ export const createGestionRouter = ({
   router.post(
     "/",
     asyncHandler(async (req, res) => {
-      if (!guard(req, res)) return;
+      if (!guard(req, res, "editar")) return;
 
       const body = req.body ?? {};
       const asegurado = requireText(body.asegurado, "Asegurado", 190);
@@ -395,7 +373,7 @@ export const createGestionRouter = ({
   router.put(
     "/:id",
     asyncHandler(async (req, res) => {
-      if (!guard(req, res)) return;
+      if (!guard(req, res, "editar")) return;
 
       const current = await findRecord(req.params.id);
       if (!current) return sendError(res, 404, "Registro no encontrado");
@@ -545,7 +523,7 @@ export const createGestionRouter = ({
   router.delete(
     "/:id",
     asyncHandler(async (req, res) => {
-      if (!guard(req, res)) return;
+      if (!guard(req, res, "total")) return;
 
       const current = await findRecord(req.params.id);
       if (!current) return sendError(res, 404, "Registro no encontrado");
@@ -570,7 +548,7 @@ export const createGestionRouter = ({
     // Leer la bitácora requiere poder ver el registro; escribir en ella,
     // poder gestionarlo (propietario o gerente/admin).
     const getRegistroAndCheckAccess = async (req, res, { write }) => {
-      if (!guard(req, res)) return null;
+      if (!guard(req, res, write ? "editar" : "ver")) return null;
 
       const registro = await findRecord(req.params.id);
       if (!registro) {
@@ -683,7 +661,7 @@ export const createGestionRouter = ({
   if (cotizacionesPorCompania) {
     attachCotizacionesRoutes(router, {
       tabla: tableName,
-      guard: (req, res) => guard(req, res),
+      guard: (req, res, { write }) => guard(req, res, write ? "editar" : "ver"),
       findRecord,
       canView,
     });

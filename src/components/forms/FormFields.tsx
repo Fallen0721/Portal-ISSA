@@ -105,7 +105,7 @@ interface StatusSelectFieldProps {
   groups: [string, string[]][];
 }
 
-/** Selector de status por etapa; conserva el valor guardado aunque ya no exista en Opciones. */
+/** Selector de status por etapa; conserva el valor guardado aunque ya no exista en Catálogos. */
 export const StatusSelectField = ({ value, onChange, groups }: StatusSelectFieldProps) => {
   const fieldId = useId();
   const isMissing = Boolean(value) && !groups.some(([, items]) => items.includes(value));

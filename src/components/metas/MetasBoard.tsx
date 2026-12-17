@@ -82,7 +82,7 @@ const MetaCell = ({
   );
 };
 
-/** Metas mensuales por persona y tipo: las usan Opciones ISSA y Opciones FIA. */
+/** Metas mensuales por persona y tipo: las usan los Catálogos de ISSA y de FIA. */
 export const MetasBoard = ({
   title,
   description,

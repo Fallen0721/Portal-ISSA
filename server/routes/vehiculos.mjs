@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { getPool } from "../db.mjs";
-import { getPermissionMap } from "../permissions.mjs";
+import { can } from "../permissions.mjs";
 import {
   badRequest,
   asyncHandler,
@@ -122,8 +122,7 @@ const validateVehicleHistoryPayload = (body) => {
 vehiculosRouter.get(
   "/borrador",
   asyncHandler(async (req, res) => {
-    const permissions = getPermissionMap(req.user.role);
-    if (!permissions.cotizador_vehiculo.view) {
+    if (!can(req.user, "cotizador_vehiculo")) {
       return sendError(res, 403, "No autorizado");
     }
 
@@ -147,8 +146,7 @@ vehiculosRouter.get(
 vehiculosRouter.get(
   "/tasas",
   asyncHandler(async (req, res) => {
-    const permissions = getPermissionMap(req.user.role);
-    if (!permissions.cotizador_vehiculo.view) {
+    if (!can(req.user, "cotizador_vehiculo")) {
       return sendError(res, 403, "No autorizado");
     }
 
@@ -167,8 +165,7 @@ vehiculosRouter.get(
 vehiculosRouter.get(
   "/historial",
   asyncHandler(async (req, res) => {
-    const permissions = getPermissionMap(req.user.role);
-    if (!permissions.cotizador_vehiculo.view) {
+    if (!can(req.user, "cotizador_vehiculo")) {
       return sendError(res, 403, "No autorizado");
     }
 
@@ -187,8 +184,7 @@ vehiculosRouter.get(
 vehiculosRouter.post(
   "/historial",
   asyncHandler(async (req, res) => {
-    const permissions = getPermissionMap(req.user.role);
-    if (!permissions.cotizador_vehiculo.create) {
+    if (!can(req.user, "cotizador_vehiculo", "editar")) {
       return sendError(res, 403, "No autorizado");
     }
 
@@ -236,8 +232,7 @@ vehiculosRouter.post(
 vehiculosRouter.post(
   "/tasas",
   asyncHandler(async (req, res) => {
-    const permissions = getPermissionMap(req.user.role);
-    if (!permissions.cotizador_vehiculo.manageRates) {
+    if (!can(req.user, "cotizador_vehiculo", "total")) {
       return sendError(res, 403, "No autorizado");
     }
 
@@ -324,8 +319,7 @@ vehiculosRouter.post(
 vehiculosRouter.put(
   "/tasas/:id",
   asyncHandler(async (req, res) => {
-    const permissions = getPermissionMap(req.user.role);
-    if (!permissions.cotizador_vehiculo.manageRates) {
+    if (!can(req.user, "cotizador_vehiculo", "total")) {
       return sendError(res, 403, "No autorizado");
     }
 
@@ -418,8 +412,7 @@ vehiculosRouter.put(
 vehiculosRouter.delete(
   "/tasas/:id",
   asyncHandler(async (req, res) => {
-    const permissions = getPermissionMap(req.user.role);
-    if (!permissions.cotizador_vehiculo.manageRates) {
+    if (!can(req.user, "cotizador_vehiculo", "total")) {
       return sendError(res, 403, "No autorizado");
     }
 
@@ -433,8 +426,7 @@ vehiculosRouter.delete(
 vehiculosRouter.put(
   "/borrador",
   asyncHandler(async (req, res) => {
-    const permissions = getPermissionMap(req.user.role);
-    if (!permissions.cotizador_vehiculo.create) {
+    if (!can(req.user, "cotizador_vehiculo", "editar")) {
       return sendError(res, 403, "No autorizado");
     }
 

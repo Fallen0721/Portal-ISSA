@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Drawer, FormActions } from "./Drawer";
 import { CheckboxField, FieldHint, InputField, SelectField } from "./FormFields";
 import {
+  APP_PORTALS,
   AppPortal,
-  AppRole,
   AppUser,
   PORTAL_LABELS,
-  ROLES_BY_PORTAL,
-  ROLE_LABELS,
+  Role,
   UserMutationInput,
 } from "../../types/models";
-import { useAuth } from "../../hooks/useAuth";
+import { RolesService } from "../../services/roles.service";
+import { SegmentedControl } from "../ui/SegmentedControl";
+import { textStyles } from "../ui/styles";
 
 const DIACRITICS = /[̀-ͯ]/g;
 
@@ -43,53 +44,50 @@ interface UserFormState extends UserMutationInput {
   password: string;
 }
 
+const EMPTY_FORM: UserFormState = {
+  username: "",
+  name: "",
+  email: "",
+  role: "",
+  password: "",
+  isActive: true,
+};
+
 export const UserFormDrawer = ({
   isOpen,
   onClose,
   onSubmit,
   initialData,
 }: UserFormDrawerProps) => {
-  const { user: currentUser } = useAuth();
-
-  // El admin global puede elegir portal; un Admin FIA solo administra FIA.
-  const canChoosePortal = currentUser?.role === "admin";
-  const lockedPortal: AppPortal =
-    currentUser?.role === "fia_admin" ? "fia" : "issa";
-
-  const emptyForm: UserFormState = useMemo(() => {
-    const portal: AppPortal = canChoosePortal ? "issa" : lockedPortal;
-    return {
-      username: "",
-      name: "",
-      email: "",
-      portal,
-      role: ROLES_BY_PORTAL[portal][0],
-      password: "",
-      isActive: true,
-    };
-  }, [canChoosePortal, lockedPortal]);
-
-  const [formData, setFormData] = useState<UserFormState>(emptyForm);
+  const [formData, setFormData] = useState<UserFormState>(EMPTY_FORM);
+  const [portal, setPortal] = useState<AppPortal>("issa");
+  const [roles, setRoles] = useState<Role[]>([]);
+  const [rolesError, setRolesError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (initialData) {
-      setFormData({
-        username: initialData.username,
-        name: initialData.name,
-        email: initialData.email,
-        portal: initialData.portal,
-        role: initialData.role,
-        password: "",
-        isActive: initialData.isActive,
-      });
-      return;
-    }
+    if (!isOpen) return;
+    setRolesError("");
+    RolesService.getAll()
+      .then(setRoles)
+      .catch(() => setRolesError("No se pudieron cargar los roles. Cierra y vuelve a abrir."));
+  }, [isOpen]);
 
-    setFormData(emptyForm);
-  }, [initialData, isOpen, emptyForm]);
-
-  const roleOptions = ROLES_BY_PORTAL[formData.portal];
+  useEffect(() => {
+    setPortal(initialData?.portal ?? "issa");
+    setFormData(
+      initialData
+        ? {
+            username: initialData.username,
+            name: initialData.name,
+            email: initialData.email,
+            role: initialData.role,
+            password: "",
+            isActive: initialData.isActive,
+          }
+        : EMPTY_FORM,
+    );
+  }, [initialData, isOpen]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -99,7 +97,6 @@ export const UserFormDrawer = ({
       username: formData.username,
       name: formData.name,
       email: formData.email,
-      portal: formData.portal,
       role: formData.role,
       password: formData.password,
       isActive: formData.isActive,
@@ -113,16 +110,6 @@ export const UserFormDrawer = ({
     value: UserFormState[K],
   ) => {
     setFormData((current) => ({ ...current, [field]: value }));
-  };
-
-  const handlePortalChange = (portal: AppPortal) => {
-    setFormData((current) => ({
-      ...current,
-      portal,
-      role: ROLES_BY_PORTAL[portal].includes(current.role)
-        ? current.role
-        : ROLES_BY_PORTAL[portal][0],
-    }));
   };
 
   return (
@@ -182,31 +169,32 @@ export const UserFormDrawer = ({
           required
         />
 
-        {canChoosePortal && (
-          <SelectField
-            label="Portal"
-            value={formData.portal}
-            onChange={(event) =>
-              handlePortalChange(event.target.value as AppPortal)
-            }
-            options={(Object.keys(PORTAL_LABELS) as AppPortal[]).map((p) => ({
-              value: p,
-              label: PORTAL_LABELS[p],
-            }))}
-          />
-        )}
+        <div className="space-y-1.5">
+          <span className={textStyles.label}>Portal</span>
+          <div>
+            <SegmentedControl
+              ariaLabel="Portal"
+              options={APP_PORTALS.map((value) => ({ value, label: PORTAL_LABELS[value] }))}
+              value={portal}
+              onChange={(value) => {
+                setPortal(value);
+                handleChange("role", "");
+              }}
+            />
+          </div>
+        </div>
 
         <SelectField
           label="Rol"
           value={formData.role}
-          onChange={(event) =>
-            handleChange("role", event.target.value as AppRole)
-          }
-          options={roleOptions.map((role) => ({
-            value: role,
-            label: ROLE_LABELS[role],
-          }))}
+          onChange={(event) => handleChange("role", event.target.value)}
+          options={roles
+            .filter((role) => role.portal === portal)
+            .map((role) => ({ value: role.key, label: role.name }))}
+          error={rolesError || undefined}
+          required
         />
+        <FieldHint>El rol define a qué módulos entra. Se configuran en la pestaña Roles.</FieldHint>
 
         <CheckboxField
           label="Usuario activo"

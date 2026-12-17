@@ -14,6 +14,7 @@ import {
   requireAuth,
   sendError,
   setSessionCookie,
+  USER_SQL,
   verifyPassword,
 } from "../helpers.mjs";
 
@@ -73,7 +74,7 @@ authRouter.post(
     }
 
     const [rows] = await getPool().query(
-      "SELECT * FROM usuarios WHERE LOWER(nombre_usuario) = LOWER(?) LIMIT 1",
+      `${USER_SQL} WHERE LOWER(u.nombre_usuario) = LOWER(?) LIMIT 1`,
       [username],
     );
 

@@ -18,7 +18,7 @@ export const ShellBar = () => {
   const { user, portal, canSwitchPortal, setActivePortal } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const current = user ? currentItemFor(portal, user.role, pathname) : undefined;
+  const current = user ? currentItemFor(portal, user, pathname) : undefined;
 
   const switchPortal = (next: AppPortal) => {
     if (next === portal) return;

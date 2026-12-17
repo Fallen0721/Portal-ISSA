@@ -121,7 +121,7 @@ const EntradaItem = ({
 }: {
   entrada: EntradaHistorial;
   finalizando: boolean;
-  onFinalizar: () => void;
+  onFinalizar?: () => void;
 }) => {
   const esEstado = entrada.tipo === "estado";
   const esActividad = entrada.tipo === "actividad";
@@ -153,7 +153,7 @@ const EntradaItem = ({
               {entrada.contenido}
             </p>
           )}
-          {esActividad && !entrada.finalizada && (
+          {esActividad && !entrada.finalizada && onFinalizar && (
             <button
               type="button"
               onClick={onFinalizar}
@@ -188,6 +188,7 @@ interface HistorialPanelProps<F extends string> {
   onFiltroChange: (value: F) => void;
   /** Filtro adicional, a la derecha de los tipos. */
   extraFilter?: ReactNode;
+  readOnly?: boolean;
   onCrear: (actividad: NuevaActividad) => Promise<void>;
   onFinalizar: (entradaId: string) => Promise<void>;
 }
@@ -200,6 +201,7 @@ export const HistorialPanel = <F extends string>({
   filtro,
   onFiltroChange,
   extraFilter,
+  readOnly = false,
   onCrear,
   onFinalizar,
 }: HistorialPanelProps<F>) => {
@@ -271,49 +273,53 @@ export const HistorialPanel = <F extends string>({
                 key={entrada.id}
                 entrada={entrada}
                 finalizando={finalizando === entrada.id}
-                onFinalizar={() => void handleFinalizar(entrada.id)}
+                onFinalizar={readOnly ? undefined : () => void handleFinalizar(entrada.id)}
               />
             ))}
           </ul>
         )}
       </div>
 
-      <div className="mb-5 mt-6 space-y-3 border-t border-slate-200 pt-4">
-        <h3 className={textStyles.sectionTitle}>Nueva actividad</h3>
-        <TextAreaField
-          label="Descripción"
-          rows={3}
-          value={contenido}
-          onChange={(event) => setContenido(event.target.value)}
-        />
-        <div className="grid grid-cols-2 gap-4">
-          <InputField
-            label="Fecha de inicio"
-            type="date"
-            value={fechaInicio}
-            onChange={(event) => setFechaInicio(event.target.value)}
-          />
-          <InputField
-            label="Fecha de fin aprox."
-            type="date"
-            value={fechaFinAprox}
-            onChange={(event) => setFechaFinAprox(event.target.value)}
-          />
-        </div>
-        {error && <Notice tone="error">{error}</Notice>}
-      </div>
+      {!readOnly && (
+        <>
+          <div className="mb-5 mt-6 space-y-3 border-t border-slate-200 pt-4">
+            <h3 className={textStyles.sectionTitle}>Nueva actividad</h3>
+            <TextAreaField
+              label="Descripción"
+              rows={3}
+              value={contenido}
+              onChange={(event) => setContenido(event.target.value)}
+            />
+            <div className="grid grid-cols-2 gap-4">
+              <InputField
+                label="Fecha de inicio"
+                type="date"
+                value={fechaInicio}
+                onChange={(event) => setFechaInicio(event.target.value)}
+              />
+              <InputField
+                label="Fecha de fin aprox."
+                type="date"
+                value={fechaFinAprox}
+                onChange={(event) => setFechaFinAprox(event.target.value)}
+              />
+            </div>
+            {error && <Notice tone="error">{error}</Notice>}
+          </div>
 
-      <DrawerFooter>
-        <button
-          type="button"
-          onClick={() => void handleGuardar()}
-          disabled={!contenido.trim() || !fechaInicio || !fechaFinAprox || guardando}
-          className={buttonStyles.primary}
-        >
-          {guardando && <Loader2 size={14} className="animate-spin" />}
-          Guardar actividad
-        </button>
-      </DrawerFooter>
+          <DrawerFooter>
+            <button
+              type="button"
+              onClick={() => void handleGuardar()}
+              disabled={!contenido.trim() || !fechaInicio || !fechaFinAprox || guardando}
+              className={buttonStyles.primary}
+            >
+              {guardando && <Loader2 size={14} className="animate-spin" />}
+              Guardar actividad
+            </button>
+          </DrawerFooter>
+        </>
+      )}
     </>
   );
 };

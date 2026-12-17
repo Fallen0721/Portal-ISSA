@@ -4,7 +4,7 @@ import { RowActionButton } from "../tables/RowActions";
 import { Section } from "../ui/Section";
 import { surface } from "../ui/styles";
 
-/** Encabezado de una sección de Opciones: nombre, para qué sirve y su acción. */
+/** Encabezado de una sección de Catálogos: nombre, para qué sirve y su acción. */
 export const SectionHeader = ({
   title,
   description,

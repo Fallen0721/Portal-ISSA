@@ -3,7 +3,6 @@ import { ChevronDown, LogOut } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { clsx } from "clsx";
 import { useAuth } from "../../hooks/useAuth";
-import { ROLE_LABELS } from "../../types/models";
 import { buttonStyles } from "../ui/styles";
 import { usePopover } from "../ui/usePopover";
 import { accountItemsFor, isNavItemActive } from "./navigation";
@@ -43,8 +42,8 @@ export const UserMenu = () => {
   }, [open]);
 
   if (!user) return null;
-  const roleLabel = ROLE_LABELS[user.role];
-  const links = accountItemsFor(portal, user.role);
+  const roleLabel = user.roleName;
+  const links = accountItemsFor(portal, user);
 
   return (
     <div ref={containerRef} className="relative">

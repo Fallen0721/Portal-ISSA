@@ -21,6 +21,7 @@ import { VentasService } from "../services/ventas.service";
 import { UsersService } from "../services/auth.service";
 import { MetasBoard, type MetaResultado } from "../components/metas/MetasBoard";
 import { useToast } from "../hooks/useToast";
+import { isSeller } from "../utils/permissions";
 
 const SIN_PRODUCCION: ProduccionPorTipo = { fusiona2L: 0, directaCruzadaL: 0, directaCruzadaUSD: 0 };
 
@@ -46,7 +47,7 @@ export const MetasSection = () => {
         VentasService.getAll(),
       ]);
 
-      const comerciales = allUsers.filter((u) => u.role === "comercial" && u.isActive);
+      const comerciales = allUsers.filter((u) => isSeller(u, ["ventas"]) && u.isActive);
       setVendedores(comerciales);
       setMetas(allMetas);
 

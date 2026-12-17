@@ -4,6 +4,7 @@ import { VentasVidaBitacoraService } from "../../services/bitacoraGestion.servic
 
 export const GestionVidaPage = () => (
   <GestionModule
+    module="ventas_vida"
     title="Gestión Vida"
     formLabel="Vida"
     statusArea="personas"

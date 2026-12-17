@@ -21,7 +21,8 @@ const useActiveTabInView = () => {
 };
 
 interface SubNavProps {
-  items: readonly { to: string; label: string }[];
+  /** `end`: activa solo con la ruta exacta (cuando otra pestaña cuelga de ella). */
+  items: readonly { to: string; label: string; end?: boolean }[];
   ariaLabel: string;
 }
 
@@ -38,6 +39,7 @@ export const SubNav = ({ items, ariaLabel }: SubNavProps) => {
         <NavLink
           key={item.to}
           to={item.to}
+          end={item.end}
           className={({ isActive }) =>
             clsx(
               "inline-flex h-9 shrink-0 items-center whitespace-nowrap border-b-2 text-[14px] tracking-[0.16px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600",

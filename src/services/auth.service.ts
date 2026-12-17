@@ -1,10 +1,7 @@
 import { AppUser, UserMutationInput } from "../types/models";
-import { getPermissionMap } from "../utils/permissions";
 import { apiRequest, buildQueryString } from "./api.service";
 
 export const AuthService = {
-  getPermissionMap,
-
   async getCurrentUser() {
     const response = await apiRequest<{ user: AppUser | null }>("/api/auth/me");
     return response.user;

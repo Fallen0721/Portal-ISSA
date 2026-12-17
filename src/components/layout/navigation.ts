@@ -10,7 +10,8 @@ import {
   SlidersHorizontal,
   type LucideIcon,
 } from "lucide-react";
-import { AppPortal, AppRole } from "../../types/models";
+import { AppPortal, AppUser, ModuleKey } from "../../types/models";
+import { can, isAdmin } from "../../utils/permissions";
 
 export interface NavItem {
   to: string;
@@ -18,9 +19,8 @@ export interface NavItem {
   /** Qué se hace ahí: texto de la tarjeta en el inicio. */
   description?: string;
   icon: LucideIcon;
-  roles: AppRole[];
-  /** Prefijo de ruta que mantiene activa la sección (por defecto, `to`). */
-  match?: string;
+  /** La ve quien tenga acceso a alguno de estos módulos. Sin módulos: solo el administrador. */
+  modules?: ModuleKey[];
   /** Se abre desde el menú de la cuenta: no sale en el lanzador ni en el inicio. */
   inAccountMenu?: boolean;
 }
@@ -32,71 +32,69 @@ export const NAV_BY_PORTAL: Record<AppPortal, NavItem[]> = {
       label: "Dashboard",
       description: "Indicadores, tendencias y reportes, con descarga en PDF.",
       icon: LayoutDashboard,
-      roles: ["admin", "comercial", "gerente_comercial", "personas", "daños"],
+      modules: ["dashboard"],
     },
     {
-      to: "/personas/vida",
-      match: "/personas",
+      to: "/personas",
       label: "Gestión Personas",
       description: "Prospectos, cotizaciones y pólizas de Vida y Salud.",
       icon: FileText,
-      roles: ["personas"],
+      modules: ["ventas_vida", "ventas_salud"],
     },
     {
       to: "/danos",
-      label: "Gestión Comercial",
+      label: "Riesgos Generales",
       description: "Prospectos, cotizaciones y pólizas de riesgos generales.",
       icon: FileText,
-      roles: ["daños"],
+      modules: ["ventas_generales"],
     },
     {
       to: "/ventas",
       label: "Gestión Comercial",
       description: "Prospectos, cotizaciones por compañía y cierres.",
       icon: FileText,
-      roles: ["admin", "comercial", "gerente_comercial"],
+      modules: ["ventas"],
     },
     {
       to: "/cotizaciones",
       label: "Cotizaciones",
       description: "Cuántas lleva cada compañía, con Excel para enviarles.",
       icon: Building2,
-      roles: ["admin", "comercial", "gerente_comercial", "personas", "daños"],
+      modules: ["cotizaciones"],
     },
     {
       to: "/cotizador",
       label: "Cotizador de Viaje",
       description: "Compara planes de viaje y conviértelos en venta.",
       icon: Calculator,
-      roles: ["admin"],
+      modules: ["cotizador_viaje"],
     },
     {
       to: "/cuadro-vehiculos",
       label: "Cotizador de Vehículo",
       description: "Cuadro comparativo por aseguradora, individual o colectivo.",
       icon: Car,
-      roles: ["admin", "daños", "comercial"],
+      modules: ["cotizador_vehiculo"],
     },
     {
       to: "/permisos",
       inAccountMenu: true,
       label: "Permisos",
       icon: CalendarDays,
-      roles: ["admin", "comercial", "gerente_comercial", "personas", "daños"],
+      modules: ["permisos"],
     },
     {
       to: "/opciones",
       inAccountMenu: true,
-      label: "Opciones",
+      label: "Catálogos",
       icon: SlidersHorizontal,
-      roles: ["admin", "gerente_comercial"],
+      modules: ["catalogos"],
     },
     {
       to: "/usuarios",
       inAccountMenu: true,
-      label: "Usuarios",
+      label: "Usuarios y roles",
       icon: Shield,
-      roles: ["admin"],
     },
   ],
   fia: [
@@ -105,35 +103,34 @@ export const NAV_BY_PORTAL: Record<AppPortal, NavItem[]> = {
       label: "Dashboard",
       description: "Indicadores de Salud, Vida y Viaje, con descarga en PDF.",
       icon: LayoutDashboard,
-      roles: ["admin", "fia_admin", "fia_gerente", "fia_comercial"],
+      modules: ["dashboard"],
     },
     {
-      to: "/fia/salud",
+      to: "/fia",
       label: "Gestión FIA",
       description: "Gestiones y cotizaciones de Salud, Vida y Viaje.",
       icon: FileText,
-      roles: ["admin", "fia_admin", "fia_gerente", "fia_comercial"],
+      modules: ["ventas_fia_salud", "ventas_fia_vida", "ventas_fia_viaje"],
     },
     {
       to: "/permisos",
       inAccountMenu: true,
       label: "Permisos",
       icon: CalendarDays,
-      roles: ["admin", "fia_admin", "fia_gerente", "fia_comercial"],
+      modules: ["permisos"],
     },
     {
       to: "/fia/opciones",
       inAccountMenu: true,
-      label: "Opciones",
+      label: "Catálogos",
       icon: SlidersHorizontal,
-      roles: ["admin", "fia_admin", "fia_gerente"],
+      modules: ["catalogos"],
     },
     {
       to: "/fia/usuarios",
       inAccountMenu: true,
-      label: "Usuarios",
+      label: "Usuarios y roles",
       icon: Shield,
-      roles: ["admin", "fia_admin"],
     },
   ],
 };
@@ -146,21 +143,23 @@ const matchesPrefix = (pathname: string, prefix: string) =>
   pathname === prefix || pathname.startsWith(`${prefix}/`);
 
 export const isNavItemActive = (item: NavItem, pathname: string) =>
-  item.to === "/fia/salud"
+  item.to === "/fia"
     ? pathname === "/fia" || GESTION_FIA.some((route) => matchesPrefix(pathname, route))
-    : matchesPrefix(pathname, item.match ?? item.to);
+    : matchesPrefix(pathname, item.to);
 
-const itemsFor = (portal: AppPortal, role: AppRole) =>
-  NAV_BY_PORTAL[portal].filter((item) => item.roles.includes(role));
+const itemsFor = (portal: AppPortal, user: AppUser) =>
+  NAV_BY_PORTAL[portal].filter((item) =>
+    item.modules ? item.modules.some((module) => can(user, module)) : isAdmin(user),
+  );
 
 /** Secciones del rol: lanzador de la barra superior y tarjetas del inicio. */
-export const navItemsFor = (portal: AppPortal, role: AppRole) =>
-  itemsFor(portal, role).filter((item) => !item.inAccountMenu);
+export const navItemsFor = (portal: AppPortal, user: AppUser) =>
+  itemsFor(portal, user).filter((item) => !item.inAccountMenu);
 
 /** Sección abierta, venga del lanzador o del menú de la cuenta. */
-export const currentItemFor = (portal: AppPortal, role: AppRole, pathname: string) =>
-  itemsFor(portal, role).find((item) => isNavItemActive(item, pathname));
+export const currentItemFor = (portal: AppPortal, user: AppUser, pathname: string) =>
+  itemsFor(portal, user).find((item) => isNavItemActive(item, pathname));
 
 /** Permisos y configuración del rol, en el menú de la cuenta. */
-export const accountItemsFor = (portal: AppPortal, role: AppRole) =>
-  itemsFor(portal, role).filter((item) => item.inAccountMenu);
+export const accountItemsFor = (portal: AppPortal, user: AppUser) =>
+  itemsFor(portal, user).filter((item) => item.inAccountMenu);

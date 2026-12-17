@@ -1,14 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { getPool } from "../db.mjs";
-import { catalogManagerRoles } from "../permissions.mjs";
 import {
   assertCatalogPortal,
   asyncHandler,
   mapStatusGestion,
   normalizeText,
   portalForArea,
-  requireRole,
+  requireModule,
   sendError,
   toDbDateTime,
 } from "../helpers.mjs";
@@ -124,7 +123,7 @@ statusesRouter.get(
 
 statusesRouter.post(
   "/",
-  requireRole(catalogManagerRoles),
+  requireModule("catalogos", "total"),
   asyncHandler(async (req, res) => {
     const area = normalizeText(req.body?.area).toLowerCase() || "comercial";
     if (!VALID_AREAS.includes(area)) {
@@ -196,7 +195,7 @@ statusesRouter.post(
 
 statusesRouter.put(
   "/:id",
-  requireRole(catalogManagerRoles),
+  requireModule("catalogos", "total"),
   asyncHandler(async (req, res) => {
     const { id } = req.params;
 
@@ -286,7 +285,7 @@ statusesRouter.put(
 
 statusesRouter.delete(
   "/:id",
-  requireRole(catalogManagerRoles),
+  requireModule("catalogos", "total"),
   asyncHandler(async (req, res) => {
     const { id } = req.params;
 

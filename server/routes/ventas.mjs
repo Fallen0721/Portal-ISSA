@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { getPool } from "../db.mjs";
-import { getPermissionMap } from "../permissions.mjs";
+import { can, canManageAll, isAdmin } from "../permissions.mjs";
 import {
   assertCommercialDateOrder,
   assertCompensationPlan,
@@ -15,7 +15,7 @@ import {
   requireText,
   canManageRecord,
   canViewRecord,
-  getActiveGerenteIds,
+  getActiveUserIds,
   insertNotifications,
   mapVenta,
   normalizeText,
@@ -113,8 +113,7 @@ const parseVentaFields = async (body, current = null) => {
 ventasRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    const permissions = getPermissionMap(req.user.role);
-    if (!permissions.ventas.view) {
+    if (!can(req.user, "ventas")) {
       return sendError(res, 403, "No autorizado");
     }
 
@@ -133,7 +132,7 @@ ventasRouter.get(
 ventasRouter.get(
   "/:id",
   asyncHandler(async (req, res) => {
-    if (!getPermissionMap(req.user.role).ventas.view) {
+    if (!can(req.user, "ventas")) {
       return sendError(res, 403, "No autorizado");
     }
 
@@ -155,8 +154,7 @@ ventasRouter.get(
 ventasRouter.post(
   "/",
   asyncHandler(async (req, res) => {
-    const permissions = getPermissionMap(req.user.role);
-    if (!permissions.ventas.create) {
+    if (!can(req.user, "ventas", "editar")) {
       return sendError(res, 403, "No autorizado");
     }
 
@@ -166,15 +164,15 @@ ventasRouter.post(
     assertCompensationPlan(req.body?.compensationPlan ?? compensation.compensationPlan);
 
     const resolvedOwner =
-      req.user.role === "admin"
+      isAdmin(req.user)
         ? await resolveOwnerFromVendorName(req.body?.vendedor)
         : null;
     const ownerUserId =
-      req.user.role === "admin"
+      isAdmin(req.user)
         ? req.body?.ownerUserId ?? resolvedOwner?.id ?? req.user.id
         : req.user.id;
     const vendorName =
-      req.user.role === "admin"
+      isAdmin(req.user)
         ? normalizeText(resolvedOwner?.name ?? req.body?.vendedor) || req.user.name
         : req.user.name;
     const fields = await parseVentaFields(req.body ?? {});
@@ -302,28 +300,27 @@ ventasRouter.post(
 ventasRouter.put(
   "/:id",
   asyncHandler(async (req, res) => {
-    const permissions = getPermissionMap(req.user.role);
     const [rows] = await getPool().query("SELECT * FROM ventas WHERE id = ? LIMIT 1", [req.params.id]);
     if (!rows[0]) {
       return sendError(res, 404, "Venta no encontrada");
     }
 
     const currentVenta = mapVenta(rows[0]);
-    if (!permissions.ventas.edit || !canManageRecord(req.user, currentVenta.ownerUserId)) {
+    if (!can(req.user, "ventas", "editar") || !canManageRecord(req.user, currentVenta.ownerUserId)) {
       return sendError(res, 403, "No autorizado");
     }
 
     const resolvedOwner =
-      req.user.role === "admin"
+      isAdmin(req.user)
         ? await resolveOwnerFromVendorName(req.body?.vendedor ?? currentVenta.vendedor)
         : null;
     const compensation = sanitizeCompensationFields();
     const nextOwnerId =
-      req.user.role === "admin"
+      isAdmin(req.user)
         ? req.body?.ownerUserId ?? resolvedOwner?.id ?? currentVenta.ownerUserId
         : currentVenta.ownerUserId;
     const vendorName =
-      req.user.role === "admin"
+      isAdmin(req.user)
         ? normalizeText(resolvedOwner?.name ?? req.body?.vendedor) || currentVenta.vendedor
         : currentVenta.vendedor;
 
@@ -454,9 +451,11 @@ ventasRouter.put(
         ],
       );
 
-      // Notificar a gerentes comerciales (excluyendo al usuario que hace el cambio)
-      const gerenteIds = (await getActiveGerenteIds()).filter(
-        (id) => id !== req.user.id,
+      // Notificar a la gerencia (roles que llevan las ventas de todos), sin
+      // contar al administrador ni a quien hace el cambio.
+      const gerenteIds = await getActiveUserIds(
+        (user) =>
+          user.id !== req.user.id && !isAdmin(user) && canManageAll(user) && can(user, "ventas"),
       );
       if (gerenteIds.length > 0) {
         const notifTitle = "Cambio de status";
@@ -500,14 +499,13 @@ ventasRouter.put(
 ventasRouter.delete(
   "/:id",
   asyncHandler(async (req, res) => {
-    const permissions = getPermissionMap(req.user.role);
     const [rows] = await getPool().query("SELECT * FROM ventas WHERE id = ? LIMIT 1", [req.params.id]);
     if (!rows[0]) {
       return res.json({ ok: true });
     }
 
     const venta = mapVenta(rows[0]);
-    if (!permissions.ventas.delete || !canManageRecord(req.user, venta.ownerUserId)) {
+    if (!can(req.user, "ventas", "total") || !canManageRecord(req.user, venta.ownerUserId)) {
       return sendError(res, 403, "No autorizado");
     }
 
@@ -521,8 +519,7 @@ ventasRouter.delete(
 attachCotizacionesRoutes(ventasRouter, {
   tabla: "ventas",
   guard: (req, res, { write }) => {
-    const permissions = getPermissionMap(req.user.role).ventas;
-    if (!(write ? permissions.edit : permissions.view)) {
+    if (!can(req.user, "ventas", write ? "editar" : "ver")) {
       sendError(res, 403, "No autorizado");
       return false;
     }

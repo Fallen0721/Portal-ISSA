@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { isSameMonth, isSameYear, parseISO } from "date-fns";
 import { Link } from "react-router-dom";
 import { DashboardSkeleton } from "../components/dashboard/DashboardSkeleton";
+import { SinLineas } from "../components/dashboard/SinLineas";
 import {
   DashboardFrame,
   GestionPeriodKpis,
@@ -29,9 +30,11 @@ import { StatusText } from "../components/ui/StatusText";
 import { buttonStyles } from "../components/ui/styles";
 import { useAuth } from "../hooks/useAuth";
 import {
+  AppUser,
   META_TIPO_LABELS,
   MetaMensual,
   MetaTipo,
+  ModuleKey,
   Venta,
   VentaGenerales,
   VentaSalud,
@@ -61,6 +64,7 @@ import {
   type PeriodItem,
 } from "../utils/commercialWorkflow";
 import type { WorkflowRecord } from "../utils/detailedSummary";
+import { can, isSeller } from "../utils/permissions";
 import { gestionMark } from "../utils/statusTone";
 import { FiaDashboard } from "./dashboard/FiaDashboard";
 
@@ -114,7 +118,13 @@ const metaAvance = (tipo: MetaTipo, produccion: number, meta: MetaMensual): Meta
   };
 };
 
-const ComercialDashboard = ({ ventas }: { ventas: Venta[] }) => {
+const ComercialDashboard = ({
+  ventas,
+  sectionSelector,
+}: {
+  ventas: Venta[];
+  sectionSelector?: ReactNode;
+}) => {
   const { user } = useAuth();
   const filtros = useDashboardFiltros();
   const { dateFrom, dateTo, vista, producto } = filtros;
@@ -195,6 +205,7 @@ const ComercialDashboard = ({ ventas }: { ventas: Venta[] }) => {
   return (
     <DashboardFrame
       description="Tu producción"
+      sectionSelector={sectionSelector}
       {...filtros.periodo}
       {...filtros.selectorVista}
       producto={{ value: producto, onChange: filtros.setProducto, options: productos }}
@@ -334,115 +345,7 @@ const LineaDashboard = <T extends PeriodItem & LineaItem & WorkflowRecord>({
   );
 };
 
-const DañosDashboard = () => {
-  const { user } = useAuth();
-  const filtros = useDashboardFiltros();
-  const [ventasGenerales, setVentasGenerales] = useState<VentaGenerales[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    setLoading(true);
-    VentasGeneralesService.getAll()
-      .catch(() => [] as VentaGenerales[])
-      .then(setVentasGenerales)
-      .finally(() => setLoading(false));
-  }, [user?.id]);
-
-  if (loading) return <DashboardSkeleton />;
-
-  return (
-    <LineaDashboard
-      data={ventasGenerales}
-      primaOf={primaNeta}
-      amountLabel="Prima Neta"
-      filtros={filtros}
-      description="Riesgos Generales"
-      pdf={{
-        filename: "dashboard_danos",
-        title: "Dashboard Daños",
-        subtitle: user?.name ?? "Usuario",
-      }}
-    />
-  );
-};
-
-type ModuloPersonas = "vida" | "salud";
-
-const MODULOS_PERSONAS = [
-  { value: "vida", label: "Vida" },
-  { value: "salud", label: "Salud" },
-] as const satisfies readonly { value: ModuloPersonas; label: string }[];
-
-const PersonasDashboard = () => {
-  const { user } = useAuth();
-  const filtros = useDashboardFiltros();
-  const { setProducto } = filtros;
-  const [modulo, setModulo] = useState<ModuloPersonas>("vida");
-  const [ventasVida, setVentasVida] = useState<VentaVida[]>([]);
-  const [ventasSalud, setVentasSalud] = useState<VentaSalud[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    setLoading(true);
-    Promise.all([
-      VentasVidaService.getAll().catch(() => [] as VentaVida[]),
-      VentasSaludService.getAll().catch(() => [] as VentaSalud[]),
-    ])
-      .then(([vida, salud]) => {
-        setVentasVida(vida);
-        setVentasSalud(salud);
-      })
-      .finally(() => setLoading(false));
-  }, [user?.id]);
-
-  if (loading) return <DashboardSkeleton />;
-
-  const comun = {
-    filtros,
-    sectionSelector: (
-      <SegmentedControl
-        ariaLabel="Línea"
-        options={MODULOS_PERSONAS}
-        value={modulo}
-        onChange={(value) => {
-          setModulo(value);
-          // Al cambiar de módulo cambian los productos disponibles.
-          setProducto("all");
-        }}
-      />
-    ),
-  };
-
-  return modulo === "vida" ? (
-    <LineaDashboard
-      {...comun}
-      data={ventasVida}
-      primaOf={primaVida}
-      amountLabel="Prima Básica"
-      description="Personas · Vida"
-      pdf={{
-        filename: "dashboard_personas_vida",
-        title: "Dashboard Personas Vida",
-        subtitle: user?.name ?? "Usuario",
-      }}
-    />
-  ) : (
-    <LineaDashboard
-      {...comun}
-      data={ventasSalud}
-      primaOf={primaNeta}
-      amountLabel="Prima Neta"
-      description="Personas · Salud"
-      pdf={{
-        filename: "dashboard_personas_salud",
-        title: "Dashboard Personas Salud",
-        subtitle: user?.name ?? "Usuario",
-      }}
-    />
-  );
-};
-
-// ─── Dashboard de ventas (admin y gerente, sección Comercial) ───────────────
+// ─── Ventas de todos, con filtro por vendedor ───────────────────────────────
 
 const VentasDashboard = ({
   ventas,
@@ -507,32 +410,34 @@ const VentasDashboard = ({
   );
 };
 
-const AdminDashboard = ({ ventas }: { ventas: Venta[] }) => {
-  const filtros = useDashboardFiltros();
-  const [vendedor, setVendedor] = useState("all");
-  return (
-    <VentasDashboard
-      ventas={ventas}
-      filtros={filtros}
-      vendedor={vendedor}
-      onVendedorChange={setVendedor}
-      description="Resumen general de desempeño"
-      pdf={{ filename: "dashboard_admin", title: "Dashboard Admin" }}
-    />
-  );
+// ─── Dashboard del Portal ISSA: una sección por línea del rol ───────────────
+
+type Seccion = "comercial" | "vida" | "salud" | "riesgos";
+
+const SECCIONES = [
+  { value: "comercial", label: "Comercial", module: "ventas" },
+  { value: "vida", label: "Vida", module: "ventas_vida" },
+  { value: "salud", label: "Salud", module: "ventas_salud" },
+  { value: "riesgos", label: "Riesgos", module: "ventas_generales" },
+] as const satisfies readonly { value: Seccion; label: string; module: ModuleKey }[];
+
+/** Registros de una línea: se piden la primera vez que se abre su sección. */
+const useLinea = <T,>(service: { getAll: () => Promise<unknown[]> }, activa: boolean) => {
+  const [data, setData] = useState<T[] | null>(null);
+  useEffect(() => {
+    if (!activa || data) return;
+    service
+      .getAll()
+      .catch(() => [])
+      .then((items) => setData(items as T[]));
+  }, [activa, data, service]);
+  return { data: data ?? [], loading: data === null };
 };
 
-type SeccionGerente = "comercial" | "vida" | "salud" | "riesgos";
-
-const SECCIONES_GERENTE = [
-  { value: "comercial", label: "Comercial" },
-  { value: "vida", label: "Vida" },
-  { value: "salud", label: "Salud" },
-  { value: "riesgos", label: "Riesgos" },
-] as const satisfies readonly { value: SeccionGerente; label: string }[];
-
-const GerenteComercialDashboard = ({ ventas }: { ventas: Venta[] }) => {
-  const [seccion, setSeccion] = useState<SeccionGerente>("comercial");
+const IssaDashboard = ({ user }: { user: AppUser }) => {
+  const secciones = SECCIONES.filter((item) => can(user, item.module));
+  const [elegida, setSeccion] = useState<Seccion | undefined>(secciones[0]?.value);
+  const seccion = secciones.some((item) => item.value === elegida) ? elegida : undefined;
 
   // Cada sección conserva sus propios filtros al cambiar de una a otra.
   const comercial = useDashboardFiltros();
@@ -540,60 +445,37 @@ const GerenteComercialDashboard = ({ ventas }: { ventas: Venta[] }) => {
   const personas = useDashboardFiltros();
   const riesgos = useDashboardFiltros();
 
-  const [ventasVida, setVentasVida] = useState<VentaVida[]>([]);
-  const [ventasSalud, setVentasSalud] = useState<VentaSalud[]>([]);
-  const [personasFetched, setPersonasFetched] = useState(false);
-  const [ventasGenerales, setVentasGenerales] = useState<VentaGenerales[]>([]);
-  const [riesgosFetched, setRiesgosFetched] = useState(false);
+  const ventas = useLinea<Venta>(VentasService, seccion === "comercial");
+  const vida = useLinea<VentaVida>(VentasVidaService, seccion === "vida");
+  const salud = useLinea<VentaSalud>(VentasSaludService, seccion === "salud");
+  const generales = useLinea<VentaGenerales>(VentasGeneralesService, seccion === "riesgos");
 
-  useEffect(() => {
-    if ((seccion === "vida" || seccion === "salud") && !personasFetched) {
-      void Promise.all([
-        VentasVidaService.getAll().catch(() => [] as VentaVida[]),
-        VentasSaludService.getAll().catch(() => [] as VentaSalud[]),
-      ]).then(([vida, salud]) => {
-        setVentasVida(vida);
-        setVentasSalud(salud);
-        setPersonasFetched(true);
-      });
-    }
-  }, [seccion, personasFetched]);
+  const sectionSelector =
+    secciones.length > 1 && seccion ? (
+      <SegmentedControl<Seccion>
+        ariaLabel="Sección"
+        options={secciones}
+        value={seccion}
+        onChange={(value) => {
+          setSeccion(value);
+          // Vida y Salud comparten filtros, pero no productos.
+          personas.setProducto("all");
+        }}
+      />
+    ) : undefined;
 
-  useEffect(() => {
-    if (seccion === "riesgos" && !riesgosFetched) {
-      void VentasGeneralesService.getAll()
-        .catch(() => [] as VentaGenerales[])
-        .then((data) => {
-          setVentasGenerales(data);
-          setRiesgosFetched(true);
-        });
-    }
-  }, [seccion, riesgosFetched]);
-
-  const sectionSelector = (
-    <SegmentedControl
-      ariaLabel="Sección"
-      options={SECCIONES_GERENTE}
-      value={seccion}
-      onChange={(value) => {
-        setSeccion(value);
-        // Vida y Salud comparten filtros, pero no productos.
-        personas.setProducto("all");
-      }}
-    />
-  );
+  if (!seccion) return <SinLineas />;
 
   if (seccion === "vida") {
     return (
       <LineaDashboard
-        data={ventasVida}
-        loading={!personasFetched}
+        {...vida}
         primaOf={primaVida}
         amountLabel="Prima Básica"
         filtros={personas}
         description="Personas · Vida"
         sectionSelector={sectionSelector}
-        pdf={{ filename: "dashboard_gerente_vida", title: "Dashboard Gerente Vida" }}
+        pdf={{ filename: "dashboard_personas_vida", title: "Dashboard Personas Vida", subtitle: user.name }}
       />
     );
   }
@@ -601,14 +483,13 @@ const GerenteComercialDashboard = ({ ventas }: { ventas: Venta[] }) => {
   if (seccion === "salud") {
     return (
       <LineaDashboard
-        data={ventasSalud}
-        loading={!personasFetched}
+        {...salud}
         primaOf={primaNeta}
         amountLabel="Prima Neta"
         filtros={personas}
         description="Personas · Salud"
         sectionSelector={sectionSelector}
-        pdf={{ filename: "dashboard_gerente_salud", title: "Dashboard Gerente Salud" }}
+        pdf={{ filename: "dashboard_personas_salud", title: "Dashboard Personas Salud", subtitle: user.name }}
       />
     );
   }
@@ -616,80 +497,37 @@ const GerenteComercialDashboard = ({ ventas }: { ventas: Venta[] }) => {
   if (seccion === "riesgos") {
     return (
       <LineaDashboard
-        data={ventasGenerales}
-        loading={!riesgosFetched}
+        {...generales}
         primaOf={primaNeta}
         amountLabel="Prima Neta"
         filtros={riesgos}
         description="Riesgos Generales"
         sectionSelector={sectionSelector}
-        pdf={{ filename: "dashboard_gerente_riesgos", title: "Dashboard Gerente Riesgos Generales" }}
+        pdf={{ filename: "dashboard_riesgos", title: "Dashboard Riesgos Generales", subtitle: user.name }}
       />
     );
   }
 
-  return (
+  if (ventas.loading) return <DashboardSkeleton />;
+
+  // Quien solo lleva sus registros ve su producción y sus metas.
+  return isSeller(user, ["ventas"]) ? (
+    <ComercialDashboard ventas={ventas.data} sectionSelector={sectionSelector} />
+  ) : (
     <VentasDashboard
-      ventas={ventas}
+      ventas={ventas.data}
       filtros={comercial}
       vendedor={vendedor}
       onVendedorChange={setVendedor}
       description="Comercial"
       sectionSelector={sectionSelector}
-      pdf={{ filename: "dashboard_gerente_comercial", title: "Dashboard Gerente Comercial" }}
+      pdf={{ filename: "dashboard_comercial", title: "Dashboard Comercial" }}
     />
   );
 };
 
 export const DashboardPage = () => {
   const { user, portal } = useAuth();
-  const [ventas, setVentas] = useState<Venta[]>([]);
-  const [loading, setLoading] = useState(true);
-  // Personas, Daños y FIA tienen su propio dashboard y no tienen acceso a
-  // Gestión Comercial (pedir /api/ventas devolvía 403).
-  const usesVentas =
-    portal !== "fia" && user?.role !== "personas" && user?.role !== "daños";
-
-  useEffect(() => {
-    if (!usesVentas) {
-      setLoading(false);
-      return;
-    }
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        setVentas(await VentasService.getAll());
-      } catch {
-        setVentas([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    void fetchData();
-  }, [user?.id, user?.role, usesVentas]);
-
-  if (loading) return <DashboardSkeleton />;
-
-  if (portal === "fia") {
-    return <FiaDashboard />;
-  }
-
-  if (user?.role === "personas") {
-    return <PersonasDashboard />;
-  }
-
-  if (user?.role === "daños") {
-    return <DañosDashboard />;
-  }
-
-  if (user?.role === "comercial") {
-    return <ComercialDashboard ventas={ventas} />;
-  }
-
-  if (user?.role === "gerente_comercial") {
-    return <GerenteComercialDashboard ventas={ventas} />;
-  }
-
-  return <AdminDashboard ventas={ventas} />;
+  if (!user) return null;
+  return portal === "fia" ? <FiaDashboard /> : <IssaDashboard user={user} />;
 };

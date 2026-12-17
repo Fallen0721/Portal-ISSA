@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { canManageAll } from "../permissions.mjs";
 import { getPool, withTransaction } from "../db.mjs";
 import {
   assertCurrency,
@@ -352,9 +353,9 @@ const alinearGestion = async (tabla, record) => {
 };
 
 // ISSA: borrar una gestión cotizada la quita de los conteos por compañía. Solo
-// administración y gerencia pueden hacerlo (registros por error).
+// los roles que llevan los registros de todos pueden hacerlo (registros por error).
 export const assertGestionEliminable = async ({ tabla, registroId, user }) => {
-  if (!esIssa(tabla) || ["admin", "gerente_comercial"].includes(user.role)) return;
+  if (!esIssa(tabla) || canManageAll(user)) return;
   const { total } = await getChosenCotizacion(tabla, registroId);
   if (total > 0) {
     throw badRequest(

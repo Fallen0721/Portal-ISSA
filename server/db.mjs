@@ -1,6 +1,7 @@
 import mysql from "mysql2/promise";
 import { createHash, randomUUID } from "node:crypto";
 import { config } from "./config.mjs";
+import { ROLES_INICIALES } from "./permissions.mjs";
 
 let pool;
 
@@ -962,6 +963,30 @@ const runMigrations = async () => {
       aplicada_en DATETIME NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
+
+  // Roles con permisos por módulo (ver permissions.mjs). usuarios.rol = clave.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS roles (
+      clave          VARCHAR(60) PRIMARY KEY,
+      nombre         VARCHAR(60) NOT NULL,
+      portal         VARCHAR(10) NOT NULL,
+      alcance        VARCHAR(20) NOT NULL,
+      modulos        JSON NOT NULL,
+      es_sistema     TINYINT(1) NOT NULL DEFAULT 0,
+      creado_en      DATETIME NOT NULL,
+      actualizado_en DATETIME NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  await runOnce("2026-12-17_seed_roles", async () => {
+    for (const { clave, nombre, portal, alcance, modulos } of ROLES_INICIALES) {
+      await pool.query(
+        `INSERT IGNORE INTO roles
+          (clave, nombre, portal, alcance, modulos, es_sistema, creado_en, actualizado_en)
+         VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
+        [clave, nombre, portal, alcance, JSON.stringify(modulos), now(), now()],
+      );
+    }
+  });
 
   // Tablas nuevas que pueden no existir en instalaciones antiguas.
   await pool.query(`

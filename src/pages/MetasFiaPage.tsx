@@ -22,6 +22,7 @@ import { VentasFiaViajeService } from "../services/ventasFiaViaje.service";
 import { UsersService } from "../services/auth.service";
 import { MetasBoard, type MetaResultado } from "../components/metas/MetasBoard";
 import { useToast } from "../hooks/useToast";
+import { isSeller } from "../utils/permissions";
 
 const emptyProduccion = (): ProduccionFia => ({
   vida: { directa: 0, alianzas: 0 },
@@ -54,7 +55,8 @@ export const MetasFiaSection = () => {
       ]);
 
       const ejecutivos = allUsers.filter(
-        (u) => u.role === "fia_comercial" && u.isActive,
+        (u) =>
+          isSeller(u, ["ventas_fia_salud", "ventas_fia_vida", "ventas_fia_viaje"]) && u.isActive,
       );
       setVendedores(ejecutivos);
       setMetas(allMetas);

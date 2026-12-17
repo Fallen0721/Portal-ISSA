@@ -9,6 +9,8 @@ interface Props {
   sale: Venta | null;
   isOpen: boolean;
   onClose: () => void;
+  /** Solo consulta: sin alta de actividades. */
+  readOnly?: boolean;
 }
 
 type FiltroTipo = "all" | "prospecto" | "venta" | "cotizacion" | "actividad";
@@ -21,7 +23,7 @@ const FILTROS: { value: FiltroTipo; label: string }[] = [
   { value: "actividad", label: "Actividades" },
 ];
 
-export const SaleDetailDrawer = ({ sale, isOpen, onClose }: Props) => {
+export const SaleDetailDrawer = ({ sale, isOpen, onClose, readOnly = false }: Props) => {
   const [entradas, setEntradas] = useState<EntradaBitacora[]>([]);
   const [filtro, setFiltro] = useState<FiltroTipo>("all");
   const [loading, setLoading] = useState(false);
@@ -83,6 +85,7 @@ export const SaleDetailDrawer = ({ sale, isOpen, onClose }: Props) => {
         filtros={FILTROS}
         filtro={filtro}
         onFiltroChange={setFiltro}
+        readOnly={readOnly}
         onCrear={handleCrear}
         onFinalizar={handleFinalizar}
       />

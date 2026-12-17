@@ -76,7 +76,7 @@ export const StatisticalSummary = ({
         dateTo={dateTo}
       />
 
-      <CompensationSummary allVentas={allVentas} isVendorView={user?.role === "comercial"} />
+      <CompensationSummary allVentas={allVentas} isVendorView={user?.scope === "propios"} />
 
       {data.length === 0 ? (
         <EmptyState

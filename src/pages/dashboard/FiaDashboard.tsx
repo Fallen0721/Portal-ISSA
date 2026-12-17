@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { isSameMonth, isSameYear, parseISO } from "date-fns";
 import { DashboardSkeleton } from "../../components/dashboard/DashboardSkeleton";
+import { SinLineas } from "../../components/dashboard/SinLineas";
 import {
   DashboardFrame,
   LineaCharts,
@@ -15,6 +16,8 @@ import { FIA_META_TIPOS, Gestion, META_TIPO_LABELS, MetaMensual } from "../../ty
 import { formatCurrency } from "../../utils/format";
 import { toLocalDate } from "../../utils/dates";
 import { isCotizada } from "../../utils/commercialWorkflow";
+import { can, isSeller } from "../../utils/permissions";
+import type { GestionService } from "../../services/gestion.service";
 import { VentasFiaSaludService } from "../../services/ventasFiaSalud.service";
 import { VentasFiaVidaService } from "../../services/ventasFiaVida.service";
 import { VentasFiaViajeService } from "../../services/ventasFiaViaje.service";
@@ -39,6 +42,7 @@ const MODULO_LABELS: Record<ModuloFia, string> = {
 const MODULOS = (Object.keys(MODULO_LABELS) as ModuloFia[]).map((value) => ({
   value,
   label: MODULO_LABELS[value],
+  module: `ventas_fia_${value}` as const,
 }));
 
 // Prima representativa por sub-línea: Vida usa Prima Básica (igual que FIA
@@ -132,7 +136,9 @@ const MisMetasFia = ({
 
 export const FiaDashboard = () => {
   const { user } = useAuth();
-  const [modulo, setModulo] = useState<ModuloFia>("salud");
+  // Solo las líneas a las que el rol tiene acceso.
+  const modulos = MODULOS.filter((item) => user && can(user, item.module));
+  const [modulo, setModulo] = useState<ModuloFia>(modulos[0]?.value ?? "salud");
   const [ventasSalud, setVentasSalud] = useState<Gestion[]>([]);
   const [ventasVida, setVentasVida] = useState<Gestion[]>([]);
   const [ventasViaje, setVentasViaje] = useState<Gestion[]>([]);
@@ -141,10 +147,14 @@ export const FiaDashboard = () => {
 
   useEffect(() => {
     setLoading(true);
+    const cargar = (linea: ModuloFia, service: GestionService) =>
+      modulos.some((item) => item.value === linea)
+        ? service.getAll().catch(() => [] as Gestion[])
+        : Promise.resolve([] as Gestion[]);
     Promise.all([
-      VentasFiaSaludService.getAll().catch(() => [] as Gestion[]),
-      VentasFiaVidaService.getAll().catch(() => [] as Gestion[]),
-      VentasFiaViajeService.getAll().catch(() => [] as Gestion[]),
+      cargar("salud", VentasFiaSaludService),
+      cargar("vida", VentasFiaVidaService),
+      cargar("viaje", VentasFiaViajeService),
     ])
       .then(([salud, vida, viaje]) => {
         setVentasSalud(salud);
@@ -152,6 +162,7 @@ export const FiaDashboard = () => {
         setVentasViaje(viaje);
       })
       .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
   const bySubLinea: Record<ModuloFia, Gestion[]> = {
@@ -183,6 +194,7 @@ export const FiaDashboard = () => {
     [filteredData],
   );
 
+  if (modulos.length === 0) return <SinLineas />;
   if (loading) return <DashboardSkeleton />;
 
   const primaLabel = modulo === "vida" ? "Prima básica" : "Prima neta";
@@ -191,7 +203,9 @@ export const FiaDashboard = () => {
     <DashboardFrame
       description={`Portal FIA · ${MODULO_LABELS[modulo]}`}
       sectionSelector={
-        <SegmentedControl ariaLabel="Línea" options={MODULOS} value={modulo} onChange={setModulo} />
+        modulos.length > 1 && (
+          <SegmentedControl ariaLabel="Línea" options={modulos} value={modulo} onChange={setModulo} />
+        )
       }
       {...periodo}
       pdf={{
@@ -207,7 +221,7 @@ export const FiaDashboard = () => {
         <Kpi label="Gestiones cerradas" value={kpi.cerradas} />
         <Kpi label={`${primaLabel} ($)`} value={formatCurrency(kpi.prima, "$")} />
       </KpiBand>
-      {user?.role === "fia_comercial" && user.id && (
+      {user && isSeller(user, MODULOS.map((item) => item.module)) && (
         <MisMetasFia userId={user.id} salud={ventasSalud} vida={ventasVida} viaje={ventasViaje} />
       )}
       <LineaCharts data={chartData} primaOf={PRIMA_DE[modulo]} primaLabel={primaLabel} />

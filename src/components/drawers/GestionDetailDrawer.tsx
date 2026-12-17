@@ -14,6 +14,8 @@ interface Props {
   /** La línea trabaja con prima básica (Vida). */
   isVida?: boolean;
   esFia?: boolean;
+  /** Solo consulta: sin alta de actividades. */
+  readOnly?: boolean;
 }
 
 type FiltroTipo = "all" | "estado" | "cotizacion" | "actividad";
@@ -30,7 +32,7 @@ const FILTROS_ISSA: typeof FILTROS = [
   ...FILTROS.slice(2),
 ];
 
-export const GestionDetailDrawer = ({ gestion, isOpen, onClose, service, isVida = false, esFia = false }: Props) => {
+export const GestionDetailDrawer = ({ gestion, isOpen, onClose, service, isVida = false, esFia = false, readOnly = false }: Props) => {
   const [entradas, setEntradas] = useState<EntradaBitacoraGestion[]>([]);
   const [filtro, setFiltro] = useState<FiltroTipo>("all");
   const [vendedorFiltro, setVendedorFiltro] = useState("all");
@@ -103,6 +105,7 @@ export const GestionDetailDrawer = ({ gestion, isOpen, onClose, service, isVida 
         filtros={esFia ? FILTROS : FILTROS_ISSA}
         filtro={filtro}
         onFiltroChange={setFiltro}
+        readOnly={readOnly}
         onCrear={handleCrear}
         onFinalizar={handleFinalizar}
         extraFilter={

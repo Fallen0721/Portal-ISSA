@@ -96,13 +96,13 @@ export const OpcionesPage = () => {
       case "metas":
         return <MetasSection />;
       case "status":
-        // Los status FIA se administran en Opciones FIA.
+        // Los status FIA se administran en los Catálogos de FIA.
         return <StatusSection areas={["comercial", "personas", "danos"]} />;
       case "productos":
         return (
           <CatalogSection
             title="Productos"
-            description="Configura los productos de seguro de ISSA. Asigna un área para que aparezcan en el formulario correspondiente. (Los planes de FIA se administran en el Opciones del Portal FIA.)"
+            description="Configura los productos de seguro de ISSA. Asigna un área para que aparezcan en el formulario correspondiente. (Los planes de FIA se administran en los Catálogos del Portal FIA.)"
             entityLabel="Producto"
             service={productosIssa}
             areaOptions={[
@@ -156,7 +156,7 @@ export const OpcionesPage = () => {
         return (
           <CatalogSection
             title="Compañías"
-            description="Compañías aseguradoras de ISSA. Sin área asignada, la compañía aparece en todas las líneas de ISSA. (Las de FIA se administran en el Opciones del Portal FIA.)"
+            description="Compañías aseguradoras de ISSA. Sin área asignada, la compañía aparece en todas las líneas de ISSA. (Las de FIA se administran en los Catálogos del Portal FIA.)"
             entityLabel="Compañía"
             service={companiasIssa}
             areaOptions={[
@@ -197,8 +197,8 @@ export const OpcionesPage = () => {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Opciones" />
-      <SubNav items={navItems} ariaLabel="Secciones de Opciones" />
+      <PageHeader title="Catálogos" />
+      <SubNav items={navItems} ariaLabel="Secciones de Catálogos" />
       {renderSection()}
     </div>
   );

@@ -1,159 +1,164 @@
-export const roles = [
-  "admin",
-  "comercial",
-  "daños",
-  "personas",
-  "gerente_comercial",
-  "fia_admin",
-  "fia_gerente",
-  "fia_comercial",
-];
+// Roles y permisos por módulo. Los roles viven en la tabla `roles`; cada uno
+// guarda su portal, su alcance y el nivel que tiene en cada módulo. El
+// administrador no se configura: siempre tiene acceso total a ambos portales.
+// El front repite esta lista en src/utils/permissions.ts.
 
+export const ADMIN_ROLE = "admin";
 export const portals = ["issa", "fia"];
 
-/** Roles que pertenecen a cada portal. `admin` es global (anclado a ISSA). */
-export const rolesByPortal = {
-  issa: ["admin", "comercial", "daños", "personas", "gerente_comercial"],
-  fia: ["fia_admin", "fia_gerente", "fia_comercial"],
+const NIVELES = { ver: 1, editar: 2, total: 3 };
+const GESTION = ["ver", "editar", "total"];
+
+/**
+ * Módulos por portal y los niveles que admite cada uno.
+ * - Gestiones: ver / crear y editar / también eliminar.
+ * - permisos: `editar` = sus solicitudes; `total` = aprueba las de su portal.
+ * - cotizador_vehiculo: `total` agrega administrar las tasas.
+ */
+export const MODULOS = {
+  issa: {
+    dashboard: ["ver"],
+    ventas: GESTION,
+    ventas_vida: GESTION,
+    ventas_salud: GESTION,
+    ventas_generales: GESTION,
+    cotizaciones: ["ver"],
+    cotizador_viaje: ["editar"],
+    cotizador_vehiculo: ["editar", "total"],
+    permisos: ["editar", "total"],
+    catalogos: ["total"],
+  },
+  fia: {
+    dashboard: ["ver"],
+    ventas_fia_salud: GESTION,
+    ventas_fia_vida: GESTION,
+    ventas_fia_viaje: GESTION,
+    permisos: ["editar", "total"],
+    catalogos: ["total"],
+  },
 };
 
-export const portalForRole = (role) =>
-  rolesByPortal.fia.includes(role) ? "fia" : "issa";
+/**
+ * Qué registros alcanza dentro de sus módulos:
+ * - propios: ve y modifica solo los suyos.
+ * - ver_todos: ve los de todos, modifica solo los suyos.
+ * - todos: ve y modifica los de todos.
+ */
+export const ALCANCES = ["propios", "ver_todos", "todos"];
 
-// Roles que administran los catálogos y "Opciones" (Status, Productos, Compañías,
-// Canal, Ramos, Tipo Gestión, Vendedores). `admin` tiene control total; cada
-// gerente administra la configuración de su portal.
-export const catalogManagerRoles = [
-  "admin",
-  "gerente_comercial",
-  "fia_gerente",
-  "fia_admin",
+// Roles con los que arranca el portal. Se siembran una vez: después se editan
+// desde Usuarios > Roles.
+export const ROLES_INICIALES = [
+  { clave: ADMIN_ROLE, nombre: "Administrador", portal: "issa", alcance: "todos", modulos: {} },
+  {
+    clave: "gerente_comercial",
+    nombre: "Gerente Comercial",
+    portal: "issa",
+    alcance: "todos",
+    modulos: {
+      dashboard: "ver",
+      ventas: "total",
+      ventas_vida: "ver",
+      ventas_salud: "ver",
+      ventas_generales: "ver",
+      cotizaciones: "ver",
+      permisos: "editar",
+      catalogos: "total",
+    },
+  },
+  {
+    clave: "comercial",
+    nombre: "Comercial",
+    portal: "issa",
+    alcance: "propios",
+    modulos: {
+      dashboard: "ver",
+      ventas: "editar",
+      cotizaciones: "ver",
+      cotizador_vehiculo: "editar",
+      permisos: "editar",
+    },
+  },
+  {
+    clave: "personas",
+    nombre: "Personas",
+    portal: "issa",
+    alcance: "ver_todos",
+    modulos: {
+      dashboard: "ver",
+      ventas_vida: "total",
+      ventas_salud: "total",
+      cotizaciones: "ver",
+      permisos: "editar",
+    },
+  },
+  {
+    clave: "daños",
+    nombre: "Daños",
+    portal: "issa",
+    alcance: "ver_todos",
+    modulos: {
+      dashboard: "ver",
+      ventas_generales: "total",
+      cotizaciones: "ver",
+      cotizador_vehiculo: "editar",
+      permisos: "editar",
+    },
+  },
+  {
+    clave: "fia_admin",
+    nombre: "Admin FIA",
+    portal: "fia",
+    alcance: "todos",
+    modulos: {
+      dashboard: "ver",
+      ventas_fia_salud: "total",
+      ventas_fia_vida: "total",
+      ventas_fia_viaje: "total",
+      permisos: "total",
+      catalogos: "total",
+    },
+  },
+  {
+    clave: "fia_gerente",
+    nombre: "Gerente FIA",
+    portal: "fia",
+    alcance: "todos",
+    modulos: {
+      dashboard: "ver",
+      ventas_fia_salud: "total",
+      ventas_fia_vida: "total",
+      ventas_fia_viaje: "total",
+      permisos: "editar",
+      catalogos: "total",
+    },
+  },
+  {
+    clave: "fia_comercial",
+    nombre: "Comercial FIA",
+    portal: "fia",
+    alcance: "propios",
+    modulos: {
+      dashboard: "ver",
+      ventas_fia_salud: "total",
+      ventas_fia_vida: "total",
+      ventas_fia_viaje: "total",
+      permisos: "editar",
+    },
+  },
 ];
 
-export const getPermissionMap = (role) => {
-  const noMetas = { view: false, create: false, edit: false };
+export const isAdmin = (user) => user.role === ADMIN_ROLE;
 
-  const maps = {
-    admin: {
-      dashboard: true,
-      ventas: { view: true, create: true, edit: true, delete: true },
-      cotizador_viaje: { view: true, create: true, edit: true, convert: true },
-      cotizador_vehiculo: { view: true, create: true, edit: true, delete: true, manageRates: true },
-      permisos: { view: true, create: true, edit: true, delete: true },
-      usuarios: { view: true, create: true, edit: true, delete: true },
-      metas: noMetas,
-    },
-    gerente_comercial: {
-      dashboard: true,
-      ventas: { view: true, create: true, edit: true, delete: true },
-      cotizador_viaje: {
-        view: false,
-        create: false,
-        edit: false,
-        convert: false,
-      },
-      cotizador_vehiculo: { view: false, create: false, edit: false, delete: false, manageRates: false },
-      permisos: { view: true, create: true, edit: true, delete: false },
-      usuarios: { view: false, create: false, edit: false, delete: false },
-      metas: { view: true, create: true, edit: true },
-    },
-    comercial: {
-      dashboard: true,
-      ventas: { view: true, create: true, edit: true, delete: false },
-      cotizador_viaje: {
-        view: false,
-        create: false,
-        edit: false,
-        convert: false,
-      },
-      cotizador_vehiculo: { view: true, create: true, edit: true, delete: true, manageRates: false },
-      permisos: { view: true, create: true, edit: true, delete: false },
-      usuarios: { view: false, create: false, edit: false, delete: false },
-      metas: noMetas,
-    },
-    daños: {
-      dashboard: false,
-      ventas: { view: false, create: false, edit: false, delete: false },
-      cotizador_viaje: {
-        view: false,
-        create: false,
-        edit: false,
-        convert: false,
-      },
-      cotizador_vehiculo: { view: true, create: true, edit: true, delete: true, manageRates: false },
-      permisos: { view: true, create: true, edit: true, delete: false },
-      usuarios: { view: false, create: false, edit: false, delete: false },
-      metas: noMetas,
-    },
-    personas: {
-      dashboard: true,
-      ventas: { view: true, create: true, edit: true, delete: true },
-      cotizador_viaje: {
-        view: false,
-        create: false,
-        edit: false,
-        convert: false,
-      },
-      cotizador_vehiculo: { view: false, create: false, edit: false, delete: false, manageRates: false },
-      permisos: { view: true, create: true, edit: true, delete: false },
-      usuarios: { view: false, create: false, edit: false, delete: false },
-      metas: noMetas,
-    },
-    fia_admin: {
-      dashboard: true,
-      ventas: { view: false, create: false, edit: false, delete: false },
-      cotizador_viaje: {
-        view: false,
-        create: false,
-        edit: false,
-        convert: false,
-      },
-      cotizador_vehiculo: { view: false, create: false, edit: false, delete: false, manageRates: false },
-      permisos: { view: true, create: true, edit: true, delete: true },
-      usuarios: { view: true, create: true, edit: true, delete: true },
-      metas: noMetas,
-    },
-    fia_gerente: {
-      dashboard: true,
-      ventas: { view: false, create: false, edit: false, delete: false },
-      cotizador_viaje: {
-        view: false,
-        create: false,
-        edit: false,
-        convert: false,
-      },
-      cotizador_vehiculo: { view: false, create: false, edit: false, delete: false, manageRates: false },
-      permisos: { view: true, create: true, edit: true, delete: false },
-      usuarios: { view: false, create: false, edit: false, delete: false },
-      metas: noMetas,
-    },
-    fia_comercial: {
-      dashboard: true,
-      ventas: { view: false, create: false, edit: false, delete: false },
-      cotizador_viaje: {
-        view: false,
-        create: false,
-        edit: false,
-        convert: false,
-      },
-      cotizador_vehiculo: { view: false, create: false, edit: false, delete: false, manageRates: false },
-      permisos: { view: true, create: true, edit: true, delete: false },
-      usuarios: { view: false, create: false, edit: false, delete: false },
-      metas: noMetas,
-    },
-  };
+/** ¿El usuario tiene al menos `nivel` en el módulo? */
+export const can = (user, modulo, nivel = "ver") =>
+  isAdmin(user) || (NIVELES[user.modules?.[modulo]] ?? 0) >= NIVELES[nivel];
 
-  return maps[role];
-};
+/** Ve y modifica los registros de todos (gerencia). */
+export const canManageAll = (user) => isAdmin(user) || user.scope === "todos";
 
 export const canManageOwnedRecord = (user, ownerUserId) =>
-  user.role === "admin" ||
-  user.role === "fia_admin" ||
-  user.role === "gerente_comercial" ||
-  user.role === "fia_gerente" ||
-  (["comercial", "personas", "daños", "fia_comercial"].includes(user.role) &&
-    user.id === ownerUserId);
+  canManageAll(user) || user.id === ownerUserId;
 
 export const canViewOwnedRecord = (user, ownerUserId) =>
-  !["comercial", "personas", "fia_comercial"].includes(user.role) ||
-  user.id === ownerUserId;
+  canManageAll(user) || user.scope === "ver_todos" || user.id === ownerUserId;

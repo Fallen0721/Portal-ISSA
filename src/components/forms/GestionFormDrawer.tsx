@@ -147,17 +147,6 @@ export const GestionFormDrawer = ({
   // ISSA: con cotizaciones registradas, la compañía se maneja en ellas.
   const [conCotizaciones, setConCotizaciones] = useState(false);
   const { user } = useAuth();
-  const isElevated =
-    user?.role === "admin" ||
-    user?.role === "gerente_comercial" ||
-    user?.role === "fia_admin" ||
-    user?.role === "fia_gerente";
-  const canSelectVendedor =
-    isElevated ||
-    user?.role === "personas" ||
-    user?.role === "daños" ||
-    user?.role === "fia_comercial";
-
   // Vida (ISSA y FIA) usa Prima Planeada + Prima Básica; Salud, Riesgos y
   // FIA Viaje usan Prima Neta directa.
   const isVida = productArea === "vida" || productArea === "fia_vida";
@@ -181,7 +170,7 @@ export const GestionFormDrawer = ({
   userNameRef.current = user?.name;
 
   // Plan filtrado por compañía: solo aplica a FIA Salud y Viaje (el docx pide
-  // que el gerente cargue los planes por compañía en Opciones). Vida no
+  // que el gerente cargue los planes por compañía en Catálogos). Vida no
   // escoge Plan por compañía, usa su propio "detalle de producto" más abajo.
   const filterProductoByCompania = lineaFia === "salud" || lineaFia === "viaje";
   const companiaSeleccionada = formData.compania;
@@ -194,10 +183,8 @@ export const GestionFormDrawer = ({
     CanalesService.getAll(portal).then(setCanales).catch(() => setCanales([]));
     TiposGestionService.getAll(portal).then(setTiposGestion).catch(() => setTiposGestion([]));
     StatusesService.getAll(statusArea).then(setStatuses).catch(() => setStatuses([]));
-    if (canSelectVendedor) {
-      VendedoresService.getAll(portal).then(setVendedores).catch(() => setVendedores([]));
-    }
-  }, [isOpen, productArea, portal, statusArea, canSelectVendedor]);
+    VendedoresService.getAll(portal).then(setVendedores).catch(() => setVendedores([]));
+  }, [isOpen, productArea, portal, statusArea]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -489,24 +476,16 @@ export const GestionFormDrawer = ({
           />
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {canSelectVendedor ? (
-              <SelectField
-                label="Vendedor"
-                value={formData.vendedor ?? ""}
-                onChange={(e) => handleChange("vendedor", e.target.value)}
-                options={withCurrent(
-                  toOptions(vendedores),
-                  formData.vendedor,
-                  formData.vendedor === user?.name ? "" : undefined,
-                )}
-              />
-            ) : (
-              <InputField
-                label="Vendedor"
-                value={formData.vendedor ?? user?.name ?? ""}
-                disabled
-              />
-            )}
+            <SelectField
+              label="Vendedor"
+              value={formData.vendedor ?? ""}
+              onChange={(e) => handleChange("vendedor", e.target.value)}
+              options={withCurrent(
+                toOptions(vendedores),
+                formData.vendedor,
+                formData.vendedor === user?.name ? "" : undefined,
+              )}
+            />
             <SelectField
               label="Tipo"
               value={formData.tipo}

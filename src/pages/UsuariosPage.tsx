@@ -5,7 +5,7 @@ import { RowActionButton, RowActions } from "../components/tables/RowActions";
 import { TwoLines } from "../components/tables/gestionCells";
 import { SearchFilter, SelectFilter } from "../components/filters/fields";
 import { FilterBar } from "../components/ui/FilterBar";
-import { PageHeader } from "../components/ui/PageHeader";
+import { UsuariosHeader } from "../components/layout/UsuariosHeader";
 import { StatusText } from "../components/ui/StatusText";
 import { buttonStyles } from "../components/ui/styles";
 import { UserFormDrawer } from "../components/forms/UserFormDrawer";
@@ -14,14 +14,14 @@ import { useAuth } from "../hooks/useAuth";
 import {
   AppUser,
   PORTAL_LABELS,
-  ROLE_LABELS,
   UserMutationInput,
 } from "../types/models";
 import { UsersService } from "../services/auth.service";
+import { isAdmin } from "../utils/permissions";
 
 export const UsuariosPage = () => {
   const { toast } = useToast();
-  const { refreshUser, canSwitchPortal } = useAuth();
+  const { refreshUser } = useAuth();
   const [data, setData] = useState<AppUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -34,7 +34,7 @@ export const UsuariosPage = () => {
     try {
       const users = await UsersService.getAll(search);
       setData(
-        canSwitchPortal && portalFilter !== "all"
+        portalFilter !== "all"
           ? users.filter((u) => u.portal === portalFilter)
           : users,
       );
@@ -117,16 +117,12 @@ export const UsuariosPage = () => {
       },
       {
         header: "Rol",
-        cell: (user) => ROLE_LABELS[user.role],
+        cell: (user) => user.roleName,
       },
-      ...(canSwitchPortal
-        ? [
-            {
-              header: "Portal",
-              cell: (user: AppUser) => PORTAL_LABELS[user.portal],
-            },
-          ]
-        : []),
+      {
+        header: "Portal",
+        cell: (user) => (isAdmin(user) ? "Ambos" : PORTAL_LABELS[user.portal]),
+      },
       {
         header: "Estado",
         cell: (user) => (
@@ -156,14 +152,12 @@ export const UsuariosPage = () => {
         ),
       },
     ];
-  }, [canSwitchPortal]);
+  }, []);
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Usuarios"
-        description="Acceso, roles y credenciales"
-        actions={
+      <UsuariosHeader
+        action={
           <button
             type="button"
             onClick={() => {
@@ -191,17 +185,15 @@ export const UsuariosPage = () => {
           onChange={setSearch}
           placeholder="Nombre, usuario, correo o rol"
         />
-        {canSwitchPortal && (
-          <SelectFilter
-            label="Portal"
-            value={portalFilter}
-            onChange={(value) => setPortalFilter(value as "all" | "issa" | "fia")}
-            options={[
-              { value: "issa", label: PORTAL_LABELS.issa },
-              { value: "fia", label: PORTAL_LABELS.fia },
-            ]}
-          />
-        )}
+        <SelectFilter
+          label="Portal"
+          value={portalFilter}
+          onChange={(value) => setPortalFilter(value as "all" | "issa" | "fia")}
+          options={[
+            { value: "issa", label: PORTAL_LABELS.issa },
+            { value: "fia", label: PORTAL_LABELS.fia },
+          ]}
+        />
       </FilterBar>
 
       <DataTable

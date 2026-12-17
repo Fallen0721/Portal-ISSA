@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { getPool } from "../db.mjs";
-import { getPermissionMap } from "../permissions.mjs";
+import { can } from "../permissions.mjs";
 import {
   assertDateOrder,
   asyncHandler,
+  canManageRecord,
   canViewRecord,
   normalizeText,
   sendError,
@@ -29,9 +30,9 @@ const mapEntrada = (row) => ({
   creadoEn: new Date(row.creado_en).toISOString(),
 });
 
-const getVentaAndCheckAccess = async (req, res) => {
-  const permissions = getPermissionMap(req.user.role);
-  if (!permissions.ventas.view) {
+// Leer la bitácora requiere poder ver la venta; escribir en ella, gestionarla.
+const getVentaAndCheckAccess = async (req, res, { write }) => {
+  if (!can(req.user, "ventas", write ? "editar" : "ver")) {
     sendError(res, 403, "No autorizado");
     return null;
   }
@@ -43,7 +44,8 @@ const getVentaAndCheckAccess = async (req, res) => {
     sendError(res, 404, "Venta no encontrada");
     return null;
   }
-  if (!canViewRecord(req.user, rows[0].usuario_propietario_id)) {
+  const permitido = write ? canManageRecord : canViewRecord;
+  if (!permitido(req.user, rows[0].usuario_propietario_id)) {
     sendError(res, 403, "No autorizado");
     return null;
   }
@@ -54,7 +56,7 @@ const getVentaAndCheckAccess = async (req, res) => {
 bitacoraRouter.get(
   "/:id/bitacora",
   asyncHandler(async (req, res) => {
-    const venta = await getVentaAndCheckAccess(req, res);
+    const venta = await getVentaAndCheckAccess(req, res, { write: false });
     if (!venta) return;
 
     const [rows] = await getPool().query(
@@ -74,7 +76,7 @@ bitacoraRouter.get(
 bitacoraRouter.post(
   "/:id/bitacora",
   asyncHandler(async (req, res) => {
-    const venta = await getVentaAndCheckAccess(req, res);
+    const venta = await getVentaAndCheckAccess(req, res, { write: true });
     if (!venta) return;
 
     const contenido = normalizeText(req.body?.contenido);
@@ -119,7 +121,7 @@ bitacoraRouter.post(
 bitacoraRouter.put(
   "/:id/bitacora/:entradaId/finalizar",
   asyncHandler(async (req, res) => {
-    const venta = await getVentaAndCheckAccess(req, res);
+    const venta = await getVentaAndCheckAccess(req, res, { write: true });
     if (!venta) return;
 
     const ahora = toDbDateTime(new Date());

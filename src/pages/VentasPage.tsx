@@ -21,6 +21,7 @@ import { SaleDetailDrawer } from "../components/drawers/SaleDetailDrawer";
 import { ConfirmDialog } from "../components/forms/ConfirmDialog";
 import { useToast } from "../hooks/useToast.tsx";
 import { useAuth } from "../hooks/useAuth";
+import { can } from "../utils/permissions";
 import { StatusesService } from "../services/statuses.service";
 import { matchesProducto, productosDe } from "../utils/commercialWorkflow";
 
@@ -38,7 +39,9 @@ export const VentasPage = () => {
   const [loading, setLoading] = useState(true);
   const { search, dateRange, setSearch, setDateRange, reset } = useGlobalFilters();
   const { toast } = useToast();
-  const { user, permissions } = useAuth();
+  const { user } = useAuth();
+  const canEdit = user !== null && can(user, "ventas", "editar");
+  const canDelete = user !== null && can(user, "ventas", "total");
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Venta | undefined>(undefined);
   // "+" de la fila: abre la gestión directo en una cotización con otra compañía.
@@ -219,7 +222,7 @@ export const VentasPage = () => {
     setIsDrawerOpen(true);
   };
 
-  const showVendedorFilter = user?.role === "gerente_comercial" && vendedores.length > 0;
+  const showVendedorFilter = user?.scope !== "propios" && vendedores.length > 0;
   const canReset =
     Boolean(search || dateRange.from || dateRange.to) ||
     selectedStatuses.length > 0 ||
@@ -239,17 +242,15 @@ export const VentasPage = () => {
         title="Gestión Comercial"
         actions={
           <>
-            {permissions?.ventas.view && (
-              <button
-                type="button"
-                onClick={() => exportVentasToExcel(displayData)}
-                className={buttonStyles.secondary}
-              >
-                <Download size={15} />
-                Exportar Excel
-              </button>
-            )}
-            {permissions?.ventas.create && (
+            <button
+              type="button"
+              onClick={() => exportVentasToExcel(displayData)}
+              className={buttonStyles.secondary}
+            >
+              <Download size={15} />
+              Exportar Excel
+            </button>
+            {canEdit && (
               <button type="button" onClick={() => openForm()} className={buttonStyles.primary}>
                 <Plus size={15} />
                 Nueva gestión
@@ -311,10 +312,10 @@ export const VentasPage = () => {
       <VentasTable
         data={displayData}
         isLoading={loading}
-        onEdit={permissions?.ventas.edit ? (item) => openForm(item) : undefined}
-        onAddCotizacion={permissions?.ventas.edit ? (item) => openForm(item, true) : undefined}
+        onEdit={canEdit ? (item) => openForm(item) : undefined}
+        onAddCotizacion={canEdit ? (item) => openForm(item, true) : undefined}
         onDelete={
-          permissions?.ventas.delete ? (id) => setDeleteId(id) : undefined
+          canDelete ? (id) => setDeleteId(id) : undefined
         }
         onDetail={handleOpenDetail}
       />
@@ -332,6 +333,7 @@ export const VentasPage = () => {
         sale={selectedSale}
         isOpen={!!selectedSale}
         onClose={handleCloseDetail}
+        readOnly={!canEdit}
       />
 
       <ConfirmDialog

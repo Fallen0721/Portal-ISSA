@@ -11,6 +11,7 @@ import { buttonStyles, surface, tableStyles } from "../ui/styles";
 import { ConfirmDialog } from "../forms/ConfirmDialog";
 import { VehicleRateFormDrawer } from "../forms/VehicleRateFormDrawer";
 import { useAuth } from "../../hooks/useAuth";
+import { can } from "../../utils/permissions";
 import { useToast } from "../../hooks/useToast";
 import { VehiculosService } from "../../services/vehiculos.service";
 import { formatCurrency } from "../../utils/format";
@@ -68,7 +69,7 @@ export const VehicleRatesSection = ({
   loading,
   onRatesChanged,
 }: VehicleRatesSectionProps) => {
-  const { permissions } = useAuth();
+  const { user } = useAuth();
   const { toast } = useToast();
   const [modeFilter, setModeFilter] = useState<VehicleComparisonMode | "">("");
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -78,7 +79,7 @@ export const VehicleRatesSection = ({
     null,
   );
 
-  const canManageRates = permissions?.cotizador_vehiculo.manageRates ?? false;
+  const canManageRates = user !== null && can(user, "cotizador_vehiculo", "total");
   const canCreate = canManageRates;
   const canEdit = canManageRates;
   const canDelete = canManageRates;

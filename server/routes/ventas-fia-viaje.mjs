@@ -3,8 +3,6 @@ import { createGestionRouter } from "./gestion-factory.mjs";
 export const ventasFiaViajeRouter = createGestionRouter({
   tableName: "ventas_fia_viaje",
   area: "fia_viaje",
-  allowedRoles: ["admin", "fia_admin", "fia_gerente", "fia_comercial"],
-  restrictViewByOwner: true,
   bitacoraTable: "bitacora_fia_viaje",
   includeLegacyFields: false,
   cotizacionesPorCompania: true,
