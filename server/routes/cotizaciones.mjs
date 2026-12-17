@@ -273,7 +273,7 @@ cotizacionesRouter.post(
           "Nueva",
           `Seguro de Viaje - ${planLabels[quote.selectedPlanId] ?? quote.selectedPlanId}`,
           recommendedQuote?.provider ?? null,
-          "Cotización enviada",
+          "Cotización presentada",
           "$",
           recommendedQuote?.coverageMedical ?? 0,
           recommendedQuote?.price ?? 0,

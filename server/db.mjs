@@ -666,32 +666,6 @@ const schemaStatements = [
   `,
 ];
 
-const defaultStatusSeeds = [
-  { tipo: "prospecto", nombre: "Primer contacto realizado" },
-  { tipo: "prospecto", nombre: "No contactado" },
-  { tipo: "prospecto", nombre: "No interesado" },
-  { tipo: "prospecto", nombre: "Cita programada" },
-  { tipo: "prospecto", nombre: "Cotización enviada" },
-  { tipo: "prospecto", nombre: "Seguimiento de cotización" },
-  { tipo: "prospecto", nombre: "Ajustes de cotización" },
-  { tipo: "prospecto", nombre: "Interesado - pendiente decisión" },
-  { tipo: "prospecto", nombre: "No tomado por el cliente" },
-  { tipo: "venta", nombre: "Solicitud en llenado" },
-  { tipo: "venta", nombre: "Documentos pendientes" },
-  { tipo: "venta", nombre: "En revisión interna" },
-  { tipo: "venta", nombre: "Ingresado a compañía" },
-  {
-    tipo: "venta",
-    nombre: "Requerimientos adicionales (exámenes/documentos)",
-  },
-  { tipo: "venta", nombre: "Aprobado por la compañía" },
-  { tipo: "venta", nombre: "Pago pendiente" },
-  { tipo: "venta", nombre: "Póliza emitida" },
-  { tipo: "venta", nombre: "Póliza entregada" },
-  { tipo: "venta", nombre: "Nuevo" },
-  { tipo: "venta", nombre: "Trámite cancelado por la compañía" },
-];
-
 const defaultProductoSeeds = [
   "Vida y Gastos Médicos Colectivo",
   "Accidentes Personales Colectivo",
@@ -859,6 +833,93 @@ const defaultVehicleRateSeeds = [
   { companiaId: "continental", modalidad: "individual", tipoVehiculo: "camion_carga_pesada", tasa: 0.035 },
 ];
 
+// Status de Gestión Comercial de la primera versión, sin etapa y repetidos.
+const STATUS_REPETIDOS = [
+  "No contactado",
+  "No interesado",
+  "Cotización enviada",
+  "Ajustes de cotización",
+  "Interesado - pendiente decisión",
+  "Documentos pendientes",
+  "Requerimientos adicionales (exámenes/documentos)",
+  "Aprobado por la compañía",
+  "Nuevo",
+  "Trámite cancelado por la compañía",
+];
+
+// Catálogos de partida del Portal FIA, tal como vienen en PORTAL INTERNO FIA.docx.
+const FIA_CATALOGOS = {
+  companias: [
+    ["BUPA", "fia_salud"],
+    ["BEST DOCTOR'S", "fia_salud,fia_viaje"],
+    ["VUMI", "fia_salud,fia_viaje"],
+    ["REDBRIDGE", "fia_salud,fia_vida,fia_viaje"],
+    ["AMERICAN FIDELITY", "fia_salud,fia_vida,fia_viaje"],
+    ["BMI", "fia_salud,fia_vida,fia_viaje"],
+  ],
+  productosVida: ["Indexado", "Universal", "Término"],
+  // Los planes de Salud y Viaje los carga FIA por compañía; mientras tanto, uno
+  // genérico para que se pueda registrar la gestión (el plan es obligatorio).
+  planProvisional: "Plan por definir",
+  canales: ["Agente Externo", "Redes Sociales", "Referidos", "Venta Cruzada", "Venta Directa"],
+  tiposGestion: [
+    "Negocio Nuevo",
+    "Renovación",
+    "Mejora",
+    "Inclusión",
+    "Exclusión",
+    "Re-cotización",
+    "Endoso",
+    "Revisión de Mercado",
+  ],
+};
+
+// Solo llena lo que está vacío: si FIA ya cargó un catálogo, no se toca.
+const sembrarCatalogosFia = async () => {
+  const vacio = async (tabla, where) => {
+    const [rows] = await pool.query(`SELECT 1 FROM ${tabla} WHERE ${where} LIMIT 1`);
+    return rows.length === 0;
+  };
+  const insertar = (tabla, columna, filas) =>
+    Promise.all(
+      filas.map(([nombre, valor]) =>
+        pool.query(
+          `INSERT IGNORE INTO ${tabla} (id, nombre, ${columna}, creado_en, actualizado_en)
+           VALUES (UUID(), ?, ?, NOW(), NOW())`,
+          [nombre, valor],
+        ),
+      ),
+    );
+
+  if (await vacio("catalogo_companias", "area LIKE '%fia\\_%'")) {
+    await insertar("catalogo_companias", "area", FIA_CATALOGOS.companias);
+  }
+  if (await vacio("catalogo_productos", "FIND_IN_SET('fia_vida', area) > 0")) {
+    await insertar(
+      "catalogo_productos",
+      "area",
+      FIA_CATALOGOS.productosVida.map((nombre) => [nombre, "fia_vida"]),
+    );
+  }
+  const lineasSinPlan = [];
+  for (const linea of ["fia_salud", "fia_viaje"]) {
+    if (await vacio("catalogo_productos", `FIND_IN_SET('${linea}', area) > 0`)) lineasSinPlan.push(linea);
+  }
+  if (lineasSinPlan.length > 0) {
+    await insertar("catalogo_productos", "area", [
+      [FIA_CATALOGOS.planProvisional, lineasSinPlan.join(",")],
+    ]);
+  }
+  for (const [tabla, nombres] of [
+    ["catalogo_canales", FIA_CATALOGOS.canales],
+    ["catalogo_tipos_gestion", FIA_CATALOGOS.tiposGestion],
+  ]) {
+    if (await vacio(tabla, "portal = 'fia'")) {
+      await insertar(tabla, "portal", nombres.map((nombre) => [nombre, "fia"]));
+    }
+  }
+};
+
 const migrationStatements = [
   `
   UPDATE ventas
@@ -872,12 +933,12 @@ const migrationStatements = [
   `,
   `
   UPDATE ventas
-  SET estado_venta = 'Aprobado por la compañía'
+  SET estado_venta = 'Aprobado por compañía'
   WHERE estado_venta = 'APROBADA'
   `,
   `
   UPDATE ventas
-  SET estado_venta = 'Trámite cancelado por la compañía'
+  SET estado_venta = 'Cancelado por compañía'
   WHERE estado_venta IN ('CANCELADO POR COMPAÑIA', 'CANCELADO POR COMPAÑÍA')
   `,
   `
@@ -1703,6 +1764,21 @@ const runMigrations = async () => {
 
   await migrarProspectos();
 
+  // Los status de la primera versión quedaron repetidos con los del flujo actual
+  // ("Ajustes de cotización" / "Ajuste de cotización"...). Salen de los
+  // formularios y de Catálogos, pero no se borran: las gestiones que los tienen
+  // los conservan con su resultado. Si el gerente les puso etapa, los adoptó y
+  // se respetan.
+  await runOnce("2026-12-17_retirar_status_repetidos", async () => {
+    await pool.query(
+      `UPDATE estados_gestion SET activo = 0, actualizado_en = NOW()
+       WHERE area = 'comercial' AND COALESCE(etapa, '') = '' AND nombre IN (?)`,
+      [STATUS_REPETIDOS],
+    );
+  });
+
+  await runOnce("2026-12-17_catalogos_fia", sembrarCatalogosFia);
+
   for (const [tabla, columna, area] of [
     ["ventas", "estado_venta", "comercial"],
     ["ventas_vida", "estado", "personas"],
@@ -1769,27 +1845,6 @@ export const initializeDatabase = async () => {
   }
 
   await runMigrations();
-
-  for (const status of defaultStatusSeeds) {
-    await pool.query(
-      `
-      INSERT IGNORE INTO estados_gestion (
-        id,
-        tipo_estado,
-        nombre,
-        creado_en,
-        actualizado_en
-      ) VALUES (?, ?, ?, ?, ?)
-      `,
-      [
-        randomUUID(),
-        status.tipo,
-        status.nombre,
-        now(),
-        now(),
-      ],
-    );
-  }
 
   for (const nombre of defaultProductoSeeds) {
     await pool.query(

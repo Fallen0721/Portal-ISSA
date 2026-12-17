@@ -8,7 +8,6 @@ import {
   AlianzaTipo,
   Venta,
   VentaMutationInput,
-  VentaStatus,
   Canal,
   StatusGestion,
   CatalogItem,
@@ -20,7 +19,7 @@ import { CanalesService } from "../../services/canales.service";
 import { VendedoresService } from "../../services/vendedores.service";
 import { useAuth } from "../../hooks/useAuth";
 import { canManageAll } from "../../utils/permissions";
-import { CANCELLATION_REASONS, DATE_LABELS, LOSS_REASONS } from "../../utils/commercialWorkflow";
+import { CANCELLATION_REASONS, DATE_LABELS, LOSS_REASONS, requierePoliza } from "../../utils/commercialWorkflow";
 import { toDateKey, toNullableDateKey } from "../../utils/dates";
 import { CotizacionesPanel } from "../gestion/CotizacionesPanel";
 import { createCotizacionesGestionService } from "../../services/cotizacionesGestion.service";
@@ -128,7 +127,7 @@ export const VentaFormDrawer = ({
       setFormData({
         no: initialData.no,
         fechaIngreso: toDateKey(initialData.fechaIngreso),
-        fechaVigencia: initialData.fechaVigencia,
+        fechaVigencia: toNullableDateKey(initialData.fechaVigencia),
         fechaCierre: initialData.fechaCierre
           ? toDateKey(initialData.fechaCierre)
           : null,
@@ -231,9 +230,14 @@ export const VentaFormDrawer = ({
     [statuses, formData.status],
   );
   const currentResult = selectedStatus?.resultado ?? formData.resultadoComercial;
+  // Al cerrar hacen falta los datos de la póliza. Una venta que ya estaba en ese
+  // status sin tenerlos se puede seguir editando.
+  const exigePoliza = requierePoliza(selectedStatus);
+  const entraAlStatus = initialData?.status !== formData.status;
+  const polizaRequerida = exigePoliza && (entraAlStatus || Boolean(initialData?.no));
+  const vigenciaRequerida = exigePoliza && (entraAlStatus || Boolean(initialData?.fechaVigencia));
 
   const statusGroups = useMemo((): [string, string[]][] => {
-    if (statuses.length === 0) return [["Status", Object.values(VentaStatus)]];
     const groups = new Map<string, string[]>();
     for (const status of statuses) {
       const etapa = status.etapa || "Sin etapa";
@@ -322,6 +326,7 @@ export const VentaFormDrawer = ({
               value={formData.no}
               onChange={(event) => handleChange("no", event.target.value)}
               maxLength={120}
+              required={polizaRequerida}
             />
             <InputField
               label={DATE_LABELS.prospecto}
@@ -514,7 +519,7 @@ export const VentaFormDrawer = ({
               options={withCurrent(CANCELLATION_REASONS.comercial.map((value) => ({ value, label: value })), formData.motivoCancelacion)} required />
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <InputField
               label={DATE_LABELS.ingreso}
               type="date"
@@ -536,9 +541,17 @@ export const VentaFormDrawer = ({
                 handleChange("fechaCierre", event.target.value || null)
               }
             />
+            <InputField
+              label={DATE_LABELS.vigencia}
+              type="date"
+              value={formData.fechaVigencia ?? ""}
+              onChange={(event) => handleChange("fechaVigencia", event.target.value || null)}
+              required={vigenciaRequerida}
+            />
           </div>
           <FieldHint>
             La fecha de cotización se llena sola al pasar a cotización y la de cierre al cerrar; ambas se pueden corregir.
+            {exigePoliza ? ` Para "${formData.status}" hacen falta el No. de póliza y la vigencia.` : ""}
           </FieldHint>
 
           <TextAreaField

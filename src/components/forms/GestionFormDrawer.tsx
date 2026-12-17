@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Drawer, DrawerFooter, FormSection } from "./Drawer";
 import { FieldHint, InputField, SelectField, StatusSelectField, TextAreaField } from "./FormFields";
+import { cn } from "../ui/cn";
 import { Notice } from "../ui/Notice";
 import { buttonStyles } from "../ui/styles";
 import {
@@ -20,7 +21,7 @@ import { TiposGestionService } from "../../services/tiposGestion.service";
 import { StatusesService } from "../../services/statuses.service";
 import { VendedoresService } from "../../services/vendedores.service";
 import { useAuth } from "../../hooks/useAuth";
-import { CANCELLATION_REASONS, DATE_LABELS, LOSS_REASONS } from "../../utils/commercialWorkflow";
+import { CANCELLATION_REASONS, DATE_LABELS, LOSS_REASONS, requierePoliza } from "../../utils/commercialWorkflow";
 import { toDateKey, toNullableDateKey } from "../../utils/dates";
 import { CotizacionesPanel } from "../gestion/CotizacionesPanel";
 import {
@@ -305,6 +306,12 @@ export const GestionFormDrawer = ({
     [statuses, formData.status],
   );
   const currentResult = selectedStatus?.resultado ?? formData.resultadoComercial;
+  // Al cerrar hacen falta los datos de la póliza. Una venta que ya estaba en ese
+  // status sin tenerlos se puede seguir editando.
+  const exigePoliza = prospectMode && requierePoliza(selectedStatus);
+  const entraAlStatus = initialData?.status !== formData.status;
+  const polizaRequerida = exigePoliza && (entraAlStatus || Boolean(initialData?.no));
+  const vigenciaRequerida = exigePoliza && (entraAlStatus || Boolean(initialData?.fechaVigencia));
   const reasonArea = statusArea;
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -448,6 +455,7 @@ export const GestionFormDrawer = ({
               value={formData.no ?? ""}
               onChange={(e) => handleChange("no", e.target.value || null)}
               maxLength={120}
+              required={polizaRequerida}
             />
             {prospectMode ? (
               <InputField
@@ -770,17 +778,22 @@ export const GestionFormDrawer = ({
               options={withCurrent(CANCELLATION_REASONS[reasonArea].map((value) => ({ value, label: value })), formData.motivoCancelacion)} required />
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className={cn("grid grid-cols-1 gap-4", prospectMode ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
             <InputField label={prospectMode ? DATE_LABELS.ingreso : "Fecha de Cotización"} type="date" value={formData.fechaCotizacion ?? ""}
               onChange={(e) => handleChange("fechaCotizacion", e.target.value || null)} />
             <InputField label="Ingreso a Compañía" type="date" value={formData.fechaIngresoCompania ?? ""}
               onChange={(e) => handleChange("fechaIngresoCompania", e.target.value || null)} />
             <InputField label={prospectMode ? DATE_LABELS.cierre : "Fecha de Cierre"} type="date" value={formData.fechaCierre ?? ""}
               onChange={(e) => handleChange("fechaCierre", e.target.value || null)} />
+            {prospectMode && (
+              <InputField label={DATE_LABELS.vigencia} type="date" value={formData.fechaVigencia ?? ""}
+                onChange={(e) => handleChange("fechaVigencia", e.target.value || null)} required={vigenciaRequerida} />
+            )}
           </div>
           {prospectMode && (
             <FieldHint>
               La fecha de cotización se llena sola al pasar a cotización y la de cierre al cerrar; ambas se pueden corregir.
+              {exigePoliza ? ` Para "${formData.status}" hacen falta el No. de póliza y la vigencia.` : ""}
             </FieldHint>
           )}
 

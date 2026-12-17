@@ -4,6 +4,7 @@ import { getPool } from "../db.mjs";
 import { can, canManageAll, isAdmin } from "../permissions.mjs";
 import {
   assertCommercialDateOrder,
+  assertDatosPoliza,
   assertCompensationPlan,
   resolveFechaProspecto,
   assertCurrency,
@@ -189,6 +190,12 @@ ventasRouter.post(
       timestamp,
       prospectRules: true,
     });
+    assertDatosPoliza({
+      automation: commercial.automation,
+      status,
+      poliza: fields.no,
+      fechaVigencia: fields.fechaVigencia,
+    });
     assertCommercialDateOrder({
       prospecto: fechaProspecto,
       ingreso: commercial.fechaCotizacion,
@@ -346,6 +353,13 @@ ventasRouter.put(
       body: req.body,
       current: currentVenta,
       prospectRules: true,
+    });
+    assertDatosPoliza({
+      automation: commercial.automation,
+      status: nextStatus,
+      poliza: fields.no,
+      fechaVigencia: fields.fechaVigencia,
+      current: currentVenta,
     });
     assertCommercialDateOrder({
       prospecto: fechaProspecto,

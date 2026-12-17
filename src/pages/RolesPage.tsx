@@ -9,14 +9,19 @@ import { buttonStyles } from "../components/ui/styles";
 import { useToast } from "../hooks/useToast";
 import { RolesService } from "../services/roles.service";
 import { PORTAL_LABELS, Role, RoleInput } from "../types/models";
-import { ADMIN_ROLE, MODULES_BY_PORTAL, SCOPE_LABELS } from "../utils/permissions";
+import { ADMIN_ROLE, MODULES_BY_PORTAL, recibeProspectos, SCOPE_LABELS } from "../utils/permissions";
 
 type RoleRow = Role & { id: string };
 
 const modulosDe = (role: Role) =>
   MODULES_BY_PORTAL[role.portal]
-    .filter((module) => role.modules[module.key])
-    .map((module) => module.label)
+    .map((module) => {
+      if (role.modules[module.key]) return module.label;
+      return module.key === "prospectos" && recibeProspectos(role.modules)
+        ? "Prospectos (los que le envían)"
+        : null;
+    })
+    .filter(Boolean)
     .join(", ");
 
 const mensaje = (error: unknown, fallback: string) =>

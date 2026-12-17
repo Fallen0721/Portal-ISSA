@@ -45,6 +45,7 @@ export interface ResumenGestion {
   fechaCotizacion?: string | null;
   fechaIngresoCompania?: string | null;
   fechaCierre?: string | null;
+  fechaVigencia?: string | null;
   fechaRenovacion?: string | null;
   observaciones?: string;
   /** Enlace al prospecto del que nació la gestión. */
@@ -84,6 +85,9 @@ export const GestionResumen = ({ gestion }: { gestion: ResumenGestion }) => {
       <Dato label={DATE_LABELS.ingreso}>{fecha(gestion.fechaCotizacion)}</Dato>
       <Dato label="Ingreso a compañía">{fecha(gestion.fechaIngresoCompania)}</Dato>
       <Dato label={DATE_LABELS.cierre}>{fecha(gestion.fechaCierre)}</Dato>
+      {gestion.fechaVigencia ? (
+        <Dato label={DATE_LABELS.vigencia}>{fecha(gestion.fechaVigencia)}</Dato>
+      ) : null}
       {gestion.fechaRenovacion ? (
         <Dato label="Fecha de renovación">{fecha(gestion.fechaRenovacion)}</Dato>
       ) : null}

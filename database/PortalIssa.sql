@@ -399,10 +399,10 @@ UPDATE ventas SET estado_venta = 'Nuevo'
 UPDATE ventas SET estado_venta = 'Ingresado a compañía'
   WHERE estado_venta = 'INGRESADA';
 
-UPDATE ventas SET estado_venta = 'Aprobado por la compañía'
+UPDATE ventas SET estado_venta = 'Aprobado por compañía'
   WHERE estado_venta = 'APROBADA';
 
-UPDATE ventas SET estado_venta = 'Trámite cancelado por la compañía'
+UPDATE ventas SET estado_venta = 'Cancelado por compañía'
   WHERE estado_venta IN ('CANCELADO POR COMPAÑIA', 'CANCELADO POR COMPAÑÍA');
 
 UPDATE ventas SET estado_venta = 'No tomado por el cliente'
@@ -417,25 +417,15 @@ UPDATE ventas SET estado_venta = 'Primer contacto realizado'
 
 INSERT IGNORE INTO estados_gestion (id, tipo_estado, nombre, creado_en, actualizado_en) VALUES
   (UUID(), 'prospecto', 'Primer contacto realizado',            NOW(), NOW()),
-  (UUID(), 'prospecto', 'No contactado',                        NOW(), NOW()),
-  (UUID(), 'prospecto', 'No interesado',                        NOW(), NOW()),
   (UUID(), 'prospecto', 'Cita programada',                      NOW(), NOW()),
-  (UUID(), 'prospecto', 'Cotización enviada',                   NOW(), NOW()),
   (UUID(), 'prospecto', 'Seguimiento de cotización',            NOW(), NOW()),
-  (UUID(), 'prospecto', 'Ajustes de cotización',                NOW(), NOW()),
-  (UUID(), 'prospecto', 'Interesado - pendiente decisión',      NOW(), NOW()),
   (UUID(), 'prospecto', 'No tomado por el cliente',             NOW(), NOW()),
   (UUID(), 'venta',     'Solicitud en llenado',                 NOW(), NOW()),
-  (UUID(), 'venta',     'Documentos pendientes',                NOW(), NOW()),
   (UUID(), 'venta',     'En revisión interna',                  NOW(), NOW()),
   (UUID(), 'venta',     'Ingresado a compañía',                 NOW(), NOW()),
-  (UUID(), 'venta',     'Requerimientos adicionales (exámenes/documentos)', NOW(), NOW()),
-  (UUID(), 'venta',     'Aprobado por la compañía',             NOW(), NOW()),
   (UUID(), 'venta',     'Pago pendiente',                       NOW(), NOW()),
   (UUID(), 'venta',     'Póliza emitida',                       NOW(), NOW()),
-  (UUID(), 'venta',     'Póliza entregada',                     NOW(), NOW()),
-  (UUID(), 'venta',     'Nuevo',                                NOW(), NOW()),
-  (UUID(), 'venta',     'Trámite cancelado por la compañía',    NOW(), NOW());
+  (UUID(), 'venta',     'Póliza entregada',                     NOW(), NOW());
 
 -- ------------------------------------------------------------
 -- SEED DATA — catálogo de productos

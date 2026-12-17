@@ -13,7 +13,7 @@ import {
   RoleInput,
   RoleScope,
 } from "../../types/models";
-import { MODULES_BY_PORTAL, SCOPE_LABELS } from "../../utils/permissions";
+import { MODULES_BY_PORTAL, recibeProspectos, SCOPE_LABELS } from "../../utils/permissions";
 
 interface RoleFormDrawerProps {
   isOpen: boolean;
@@ -130,7 +130,11 @@ export const RoleFormDrawer = ({ isOpen, onClose, onSubmit, initialData }: RoleF
                   onChange={(event) => setModule(module.key, event.target.value as ModuleLevel | "")}
                   className={`${fieldStyles.select} sm:max-w-[230px]`}
                 >
-                  <option value="">Sin acceso</option>
+                  <option value="">
+                    {module.key === "prospectos" && recibeProspectos(formData.modules)
+                      ? "Solo los que le envían"
+                      : "Sin acceso"}
+                  </option>
                   {module.levels.map((level) => (
                     <option key={level.value} value={level.value}>
                       {level.label}

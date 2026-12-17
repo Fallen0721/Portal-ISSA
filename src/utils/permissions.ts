@@ -3,6 +3,7 @@ import type {
   AppUser,
   ModuleKey,
   ModuleLevel,
+  Role,
   RoleScope,
 } from "../types/models";
 
@@ -87,10 +88,11 @@ export const can = (user: AppUser, module: ModuleKey, level: ModuleLevel = "ver"
 
 const LINEAS_ISSA = ["ventas", "ventas_vida", "ventas_salud", "ventas_generales"] as const;
 
-/**
- * Prospectos: quien tiene el módulo y, además, quien trabaja una línea, porque
- * recibe los que Comercial le envía.
- */
+/** Quien trabaja una línea recibe los prospectos que Comercial le envía. */
+export const recibeProspectos = (modules: Role["modules"]) =>
+  LINEAS_ISSA.some((linea) => modules[linea] === "editar" || modules[linea] === "total");
+
+/** Prospectos: quien tiene el módulo y, además, quien los recibe en su línea. */
 export const canOpenProspectos = (user: AppUser) =>
   can(user, "prospectos") || LINEAS_ISSA.some((linea) => can(user, linea, "editar"));
 

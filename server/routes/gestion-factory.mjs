@@ -4,6 +4,7 @@ import { getPool } from "../db.mjs";
 import { can, canManageAll } from "../permissions.mjs";
 import {
   assertCommercialDateOrder,
+  assertDatosPoliza,
   assertCurrency,
   assertDateOrder,
   assertProspectFields,
@@ -304,8 +305,16 @@ export const createGestionRouter = ({
       const fechaProspecto = prospectMode
         ? resolveFechaProspecto(body.fechaIngreso, timestamp)
         : timestamp;
+      const numeroPoliza = optionalText(body.no, "No. de póliza", 120);
+      const fechaVigencia = toNullableDbDateTime(body.fechaVigencia);
       if (prospectMode) {
         assertProspectFields({ automation: commercial.automation, producto, compania });
+        assertDatosPoliza({
+          automation: commercial.automation,
+          status,
+          poliza: numeroPoliza,
+          fechaVigencia,
+        });
         assertCommercialDateOrder({
           prospecto: fechaProspecto,
           ingreso: commercial.fechaCotizacion,
@@ -315,9 +324,9 @@ export const createGestionRouter = ({
 
       const columns = [
         ["id", id],
-        ["numero_poliza", optionalText(body.no, "No. de póliza", 120)],
+        ["numero_poliza", numeroPoliza],
         ["fecha_ingreso", fechaProspecto],
-        ["fecha_vigencia", toNullableDbDateTime(body.fechaVigencia)],
+        ["fecha_vigencia", fechaVigencia],
         ["fecha_cotizacion", commercial.fechaCotizacion],
         ["fecha_ingreso_compania", commercial.fechaIngresoCompania],
         ["fecha_cierre", commercial.fechaCierre],
@@ -443,8 +452,22 @@ export const createGestionRouter = ({
           resultado: commercial.resultadoComercial,
         });
       }
+      const numeroPoliza = optionalOrCurrent("no", "No. de póliza", 120);
+      const fechaVigencia =
+        body.fechaVigencia !== undefined
+          ? toNullableDbDateTime(body.fechaVigencia)
+          : current.fechaVigencia
+            ? toDbDateTime(current.fechaVigencia)
+            : null;
       if (prospectMode) {
         assertProspectFields({ automation: commercial.automation, producto, compania });
+        assertDatosPoliza({
+          automation: commercial.automation,
+          status,
+          poliza: numeroPoliza,
+          fechaVigencia,
+          current,
+        });
         assertCommercialDateOrder({
           prospecto: fechaProspecto,
           ingreso: commercial.fechaCotizacion,
@@ -453,16 +476,9 @@ export const createGestionRouter = ({
       }
 
       const columns = [
-        ["numero_poliza", optionalOrCurrent("no", "No. de póliza", 120)],
+        ["numero_poliza", numeroPoliza],
         ["fecha_ingreso", fechaProspecto],
-        [
-          "fecha_vigencia",
-          body.fechaVigencia !== undefined
-            ? toNullableDbDateTime(body.fechaVigencia)
-            : current.fechaVigencia
-              ? toDbDateTime(current.fechaVigencia)
-              : null,
-        ],
+        ["fecha_vigencia", fechaVigencia],
         ["fecha_cotizacion", commercial.fechaCotizacion],
         ["fecha_ingreso_compania", commercial.fechaIngresoCompania],
         ["fecha_cierre", commercial.fechaCierre],

@@ -1,5 +1,5 @@
 import { differenceInCalendarDays, format, startOfDay } from "date-fns";
-import { Prospecto, ResultadoComercial } from "../types/models";
+import { Prospecto, ResultadoComercial, StatusGestion } from "../types/models";
 import { toLocalDate } from "./dates";
 
 export const LOSS_REASONS = {
@@ -26,6 +26,16 @@ export const RESULT_LABELS: Record<ResultadoComercial, string> = {
 };
 
 
+/**
+ * Status de una venta con la póliza ya emitida: exige número de póliza y
+ * vigencia (el servidor aplica la misma regla, ver assertDatosPoliza). "Pago
+ * recibido" cuenta como ganada, pero ahí la compañía todavía no emite.
+ */
+export const requierePoliza = (status?: StatusGestion) =>
+  status?.resultado === "ganada" &&
+  !/pago/i.test(`${status.etapa ?? ""} ${status.nombre}`) &&
+  (Boolean(status.esCierre) || /emisi|final/i.test(status.etapa ?? ""));
+
 // Una gestión en "Cerrado" pasó necesariamente por cotización aunque no tenga
 // la fecha registrada; contarla evita conversiones mayores a 100%.
 export const isCotizada = (item: { status: string; fechaCotizacion?: string | null }) =>
@@ -42,6 +52,7 @@ export const DATE_LABELS = {
   prospecto: "Fecha de prospecto",
   ingreso: "Fecha de cotización",
   cierre: "Fecha de cierre",
+  vigencia: "Vigencia de la póliza",
 } as const;
 
 /** Gestión sin fecha de cotización (FIA, que aún no separa sus prospectos). */

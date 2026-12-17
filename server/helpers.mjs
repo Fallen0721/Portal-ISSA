@@ -683,13 +683,14 @@ export const getStatusAutomation = async (
   }
 
   const [rows] = await executor.query(
-    `SELECT resultado, marca_cotizacion, marca_ingreso_compania, es_cierre
+    `SELECT etapa, resultado, marca_cotizacion, marca_ingreso_compania, es_cierre
      FROM estados_gestion WHERE area = ? AND nombre = ? LIMIT 1`,
     [area, nombre],
   );
   const row = rows[0];
   return {
     found: Boolean(row),
+    etapa: row?.etapa ?? null,
     resultado: row?.resultado ?? "pendiente",
     marcaCotizacion: Boolean(row?.marca_cotizacion),
     marcaIngresoCompania: Boolean(row?.marca_ingreso_compania),
@@ -809,6 +810,29 @@ export const assertProspectFields = ({ automation, producto, compania }) => {
   }
   if (!normalizeText(compania)) {
     throw badRequest("La compañía es obligatoria a partir de la etapa de cotización");
+  }
+};
+
+// Una venta con la póliza ya emitida (ver requierePoliza en
+// src/utils/commercialWorkflow.ts). "Pago recibido" también cuenta como ganada,
+// pero ahí la compañía todavía no emite.
+const requierePoliza = ({ resultado, esCierre, etapa }, status) =>
+  resultado === "ganada" &&
+  !/pago/i.test(`${etapa ?? ""} ${status}`) &&
+  (esCierre || /emisi|final/i.test(etapa ?? ""));
+
+// Portal ISSA: no se cierra una venta sin número de póliza ni vigencia. Las que
+// ya estaban cerradas sin esos datos se pueden seguir editando; lo que no se
+// puede es borrárselos a una que los tiene.
+export const assertDatosPoliza = ({ automation, status, poliza, fechaVigencia, current = null }) => {
+  if (!requierePoliza(automation, status)) return;
+  const entra = !current || current.status !== status;
+  const faltan = [
+    !normalizeText(poliza) && (entra || normalizeText(current.no)) && "el número de póliza",
+    !fechaVigencia && (entra || current.fechaVigencia) && "la fecha de vigencia",
+  ].filter(Boolean);
+  if (faltan.length > 0) {
+    throw badRequest(`Para el status "${status}" falta ${faltan.join(" y ")}`);
   }
 };
 
