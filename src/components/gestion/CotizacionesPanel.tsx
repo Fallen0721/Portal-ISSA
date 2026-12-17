@@ -456,7 +456,7 @@ export const CotizacionesPanel = ({
         !draft && (
           <p className="px-4 py-4 text-[13px] leading-5 text-slate-500">
             {esIssa
-              ? "Aún no hay cotizaciones. Agrega una por cada compañía a la que le pidas precio; los datos del prospecto se copian solos."
+              ? "Aún no hay cotizaciones. Agrega una por cada compañía a la que le pidas precio; los datos de la gestión se copian solos."
               : "Aún no hay cotizaciones. Usa “Otra compañía” para cotizar este mismo prospecto; sus datos se copian solos."}
           </p>
         )

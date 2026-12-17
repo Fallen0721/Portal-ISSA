@@ -35,6 +35,8 @@ import {
   MetaMensual,
   MetaTipo,
   ModuleKey,
+  Prospecto,
+  ProspectoLinea,
   Venta,
   VentaGenerales,
   VentaSalud,
@@ -51,20 +53,21 @@ import {
   getTierUsd,
   prodForTipo,
 } from "../services/metas.service";
+import { ProspectosService } from "../services/prospectos.service";
 import { VentasService } from "../services/ventas.service";
 import { VentasVidaService } from "../services/ventasVida.service";
 import { VentasSaludService } from "../services/ventasSalud.service";
 import { VentasGeneralesService } from "../services/ventasGenerales.service";
 import {
   breakdownByProducto,
-  isCotizada,
   matchesProducto,
   productosDe,
+  prospectosEnPeriodo,
   splitPeriod,
   type PeriodItem,
 } from "../utils/commercialWorkflow";
 import type { WorkflowRecord } from "../utils/detailedSummary";
-import { can, isSeller } from "../utils/permissions";
+import { can, canOpenProspectos, isSeller } from "../utils/permissions";
 import { gestionMark } from "../utils/statusTone";
 import { FiaDashboard } from "./dashboard/FiaDashboard";
 
@@ -73,7 +76,11 @@ const primaVida = (v: VentaVida) => v.primaBasica ?? 0;
 const primaNeta = (v: VentaSalud | VentaGenerales) => v.primaNeta ?? 0;
 const primaComercial = (v: Venta) => v.primaNetaAnual;
 
-const vendedoresDe = (ventas: Venta[]) =>
+// Prospectos que coinciden con el filtro de producto: cuenta el de interés.
+const prospectosDeProducto = (prospectos: Prospecto[], producto: string) =>
+  prospectos.filter((item) => matchesProducto({ producto: item.productoInteres ?? "" }, producto));
+
+const vendedoresDe = (ventas: { vendedor: string }[]) =>
   Array.from(new Set(ventas.map((venta) => venta.vendedor).filter(Boolean))).sort();
 
 // ─── Dashboard Comercial (vendedor) ─────────────────────────────────────────
@@ -120,9 +127,11 @@ const metaAvance = (tipo: MetaTipo, produccion: number, meta: MetaMensual): Meta
 
 const ComercialDashboard = ({
   ventas,
+  prospectos,
   sectionSelector,
 }: {
   ventas: Venta[];
+  prospectos: Prospecto[];
   sectionSelector?: ReactNode;
 }) => {
   const { user } = useAuth();
@@ -161,15 +170,24 @@ const ComercialDashboard = ({
     [myVentas, producto],
   );
 
-  // Cada métrica con su fecha: prospectos por fecha de prospecto, gestiones
-  // por fecha de ingreso y ventas por fecha de cierre.
+  const misProspectos = useMemo(
+    () =>
+      prospectosDeProducto(
+        prospectos.filter((prospecto) => prospecto.ownerUserId === user?.id),
+        producto,
+      ),
+    [prospectos, user?.id, producto],
+  );
+
+  // Cada métrica con su fecha: prospectos por fecha de registro, gestiones por
+  // fecha de cotización y ventas por fecha de cierre.
   const period = useMemo(
     () => splitPeriod(myVentasProducto, dateFrom, dateTo),
     [myVentasProducto, dateFrom, dateTo],
   );
   const breakdown = useMemo(
-    () => breakdownByProducto(myVentasProducto, dateFrom, dateTo, primaComercial),
-    [myVentasProducto, dateFrom, dateTo],
+    () => breakdownByProducto(myVentasProducto, misProspectos, dateFrom, dateTo, primaComercial),
+    [myVentasProducto, misProspectos, dateFrom, dateTo],
   );
   const trend = useMemo(() => ventasTrend(period.cerradas), [period.cerradas]);
 
@@ -177,8 +195,6 @@ const ComercialDashboard = ({
     () => myVentasProducto.filter((venta) => venta.resultadoComercial === "pendiente"),
     [myVentasProducto],
   );
-  // La etapa de contacto no es gestión realizada.
-  const myVentasActivas = useMemo(() => myPendientes.filter(isCotizada), [myPendientes]);
 
   const recentGestiones = useMemo(
     () =>
@@ -236,14 +252,13 @@ const ComercialDashboard = ({
                   <div className="min-w-0">
                     <p className="truncate text-[14px] leading-[18px] text-slate-900">{venta.asegurado}</p>
                     <p className="text-[12px] leading-4 text-slate-500">
-                      {venta.producto || "Prospecto"} · {formatDate(venta.fechaIngreso)}
+                      {[venta.producto, formatDate(venta.fechaCotizacion ?? venta.fechaIngreso)]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </p>
                   </div>
                   <StatusText
-                    {...gestionMark({
-                      resultadoComercial: venta.resultadoComercial,
-                      prospecto: !isCotizada(venta),
-                    })}
+                    {...gestionMark({ resultadoComercial: venta.resultadoComercial })}
                     className="text-[13px]"
                   >
                     {venta.status}
@@ -258,8 +273,11 @@ const ComercialDashboard = ({
       {vista === "estadistico" ? (
         <>
           <KpiBand data-pdf-page-section>
-            <Kpi label="Prospectos" value={period.prospectos.length} />
-            <Kpi label="Gestiones activas" value={myVentasActivas.length} />
+            <Kpi
+              label="Prospectos"
+              value={prospectosEnPeriodo(misProspectos, dateFrom, dateTo).length}
+            />
+            <Kpi label="Gestiones activas" value={myPendientes.length} />
             <Kpi label="Mis ventas" value={period.cerradas.length} />
             <Kpi label="Prima neta (L)" value={formatCurrency(prima("L"), "L")} />
             <Kpi label="Prima neta ($)" value={formatCurrency(prima("$"), "$")} />
@@ -281,6 +299,8 @@ const ComercialDashboard = ({
 
 interface LineaDashboardProps<T> {
   data: T[];
+  /** Los que Comercial envió a esta línea. */
+  prospectos: Prospecto[];
   loading?: boolean;
   primaOf: (item: T) => number;
   /** Nombre de la prima en el resumen detallado y su Excel. */
@@ -293,6 +313,7 @@ interface LineaDashboardProps<T> {
 
 const LineaDashboard = <T extends PeriodItem & LineaItem & WorkflowRecord>({
   data,
+  prospectos,
   loading = false,
   primaOf,
   amountLabel,
@@ -310,6 +331,10 @@ const LineaDashboard = <T extends PeriodItem & LineaItem & WorkflowRecord>({
   const filteredData = useMemo(
     () => splitPeriod(baseData, dateFrom, dateTo).all,
     [baseData, dateFrom, dateTo],
+  );
+  const baseProspectos = useMemo(
+    () => prospectosDeProducto(prospectos, producto),
+    [prospectos, producto],
   );
   const primaLabel = amountLabel.charAt(0) + amountLabel.slice(1).toLowerCase();
 
@@ -331,6 +356,7 @@ const LineaDashboard = <T extends PeriodItem & LineaItem & WorkflowRecord>({
         <>
           <GestionPeriodKpis
             items={baseData}
+            prospectos={baseProspectos}
             dateFrom={dateFrom}
             dateTo={dateTo}
             primaOf={primaOf}
@@ -349,6 +375,7 @@ const LineaDashboard = <T extends PeriodItem & LineaItem & WorkflowRecord>({
 
 const VentasDashboard = ({
   ventas,
+  prospectos,
   filtros,
   vendedor,
   onVendedorChange,
@@ -357,6 +384,7 @@ const VentasDashboard = ({
   pdf,
 }: {
   ventas: Venta[];
+  prospectos: Prospecto[];
   filtros: DashboardFiltros;
   vendedor: string;
   onVendedorChange: (value: string) => void;
@@ -366,8 +394,18 @@ const VentasDashboard = ({
 }) => {
   const { dateFrom, dateTo, vista, producto } = filtros;
   const productos = useMemo(() => productosDe(ventas), [ventas]);
-  const vendedores = useMemo(() => vendedoresDe(ventas), [ventas]);
-  // Casos del periodo: prospectos, gestiones y ventas, cada uno por su fecha.
+  const vendedores = useMemo(
+    () => vendedoresDe([...ventas, ...prospectos]),
+    [ventas, prospectos],
+  );
+  const baseProspectos = useMemo(
+    () =>
+      prospectosDeProducto(prospectos, producto).filter(
+        (prospecto) => vendedor === "all" || prospecto.vendedor === vendedor,
+      ),
+    [prospectos, vendedor, producto],
+  );
+  // Gestiones y ventas del periodo, cada una por su fecha.
   const baseVentas = useMemo(
     () =>
       ventas.filter(
@@ -399,7 +437,7 @@ const VentasDashboard = ({
         <StatisticalSummary
           data={filteredVentas}
           allVentas={ventas}
-          baseData={baseVentas}
+          prospectos={baseProspectos}
           dateFrom={dateFrom}
           dateTo={dateTo}
         />
@@ -450,6 +488,10 @@ const IssaDashboard = ({ user }: { user: AppUser }) => {
   const salud = useLinea<VentaSalud>(VentasSaludService, seccion === "salud");
   const generales = useLinea<VentaGenerales>(VentasGeneralesService, seccion === "riesgos");
 
+  const prospectos = useLinea<Prospecto>(ProspectosService, canOpenProspectos(user));
+  const recibidosEn = (linea: ProspectoLinea) =>
+    prospectos.data.filter((prospecto) => prospecto.linea === linea);
+
   const sectionSelector =
     secciones.length > 1 && seccion ? (
       <SegmentedControl<Seccion>
@@ -470,6 +512,7 @@ const IssaDashboard = ({ user }: { user: AppUser }) => {
     return (
       <LineaDashboard
         {...vida}
+        prospectos={recibidosEn("ventas_vida")}
         primaOf={primaVida}
         amountLabel="Prima Básica"
         filtros={personas}
@@ -484,6 +527,7 @@ const IssaDashboard = ({ user }: { user: AppUser }) => {
     return (
       <LineaDashboard
         {...salud}
+        prospectos={recibidosEn("ventas_salud")}
         primaOf={primaNeta}
         amountLabel="Prima Neta"
         filtros={personas}
@@ -498,6 +542,7 @@ const IssaDashboard = ({ user }: { user: AppUser }) => {
     return (
       <LineaDashboard
         {...generales}
+        prospectos={recibidosEn("ventas_generales")}
         primaOf={primaNeta}
         amountLabel="Prima Neta"
         filtros={riesgos}
@@ -512,10 +557,15 @@ const IssaDashboard = ({ user }: { user: AppUser }) => {
 
   // Quien solo lleva sus registros ve su producción y sus metas.
   return isSeller(user, ["ventas"]) ? (
-    <ComercialDashboard ventas={ventas.data} sectionSelector={sectionSelector} />
+    <ComercialDashboard
+      ventas={ventas.data}
+      prospectos={prospectos.data}
+      sectionSelector={sectionSelector}
+    />
   ) : (
     <VentasDashboard
       ventas={ventas.data}
+      prospectos={prospectos.data}
       filtros={comercial}
       vendedor={vendedor}
       onVendedorChange={setVendedor}

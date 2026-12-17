@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Venta } from "../../types/models";
+import { Prospecto, Venta } from "../../types/models";
 import { useAuth } from "../../hooks/useAuth";
 import { DashboardDateFilter } from "../../services/compensation.service";
 import { KpiGrid } from "../kpi/KpiGrid";
@@ -12,15 +12,20 @@ import { VendorDetailSummary } from "./VendorDetailSummary";
 import { ProductoBreakdownTable } from "../dashboard/DashboardShared";
 import { Section } from "../ui/Section";
 import { SegmentedControl } from "../ui/SegmentedControl";
-import { breakdownByProducto, productoLabel, splitPeriod } from "../../utils/commercialWorkflow";
+import {
+  breakdownByProducto,
+  productoLabel,
+  prospectosEnPeriodo,
+  splitPeriod,
+} from "../../utils/commercialWorkflow";
 import { formatCurrency } from "../../utils/format";
 
 interface StatisticalSummaryProps {
-  /** Casos del periodo (prospectos, gestiones y ventas, cada uno por su fecha). */
+  /** Gestiones y ventas del periodo, cada una por su fecha. */
   data: Venta[];
   allVentas: Venta[];
-  /** Casos filtrados por vendedor/producto sin recortar por periodo (embudo por cohorte). */
-  baseData?: Venta[];
+  /** Prospectos filtrados por vendedor/producto, sin recortar por periodo. */
+  prospectos: Prospecto[];
   dateFilter?: DashboardDateFilter;
   /** Rango del dashboard ("YYYY-MM-DD"); vacío = sin límite. */
   dateFrom?: string;
@@ -38,7 +43,7 @@ const MODOS_PRODUCTO = [
 export const StatisticalSummary = ({
   data,
   allVentas,
-  baseData,
+  prospectos,
   dateFilter = "mes",
   dateFrom = "",
   dateTo = "",
@@ -51,8 +56,8 @@ export const StatisticalSummary = ({
     [data, dateFrom, dateTo],
   );
   const breakdown = useMemo(
-    () => breakdownByProducto(data, dateFrom, dateTo, (v) => v.primaNetaAnual),
-    [data, dateFrom, dateTo],
+    () => breakdownByProducto(data, prospectos, dateFrom, dateTo, (v) => v.primaNetaAnual),
+    [data, prospectos, dateFrom, dateTo],
   );
   const trend = useMemo(() => ventasTrend(closedData), [closedData]);
 
@@ -70,6 +75,7 @@ export const StatisticalSummary = ({
     <>
       <KpiGrid
         ventas={data}
+        prospectos={prospectos}
         allVentas={allVentas}
         dateFilter={dateFilter}
         dateFrom={dateFrom}
@@ -78,7 +84,7 @@ export const StatisticalSummary = ({
 
       <CompensationSummary allVentas={allVentas} isVendorView={user?.scope === "propios"} />
 
-      {data.length === 0 ? (
+      {data.length === 0 && prospectosEnPeriodo(prospectos, dateFrom, dateTo).length === 0 ? (
         <EmptyState
           title="Sin ventas en este periodo"
           subtitle="Ajusta el filtro de periodo para ver gráficas y resúmenes."
@@ -111,7 +117,7 @@ export const StatisticalSummary = ({
                 }
               />
             </Section>
-            <ConversionFunnel ventas={baseData ?? data} dateFrom={dateFrom} dateTo={dateTo} />
+            <ConversionFunnel prospectos={prospectos} dateFrom={dateFrom} dateTo={dateTo} />
           </div>
 
           <ProductoBreakdownTable rows={breakdown} />

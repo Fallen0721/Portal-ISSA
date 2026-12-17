@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import {
   CurrencyCode,
@@ -87,6 +88,7 @@ export const GestionModule = ({
   const [editTarget, setEditTarget] = useState<Gestion | undefined>(undefined);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [detailTarget, setDetailTarget] = useState<Gestion | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -105,6 +107,19 @@ export const GestionModule = ({
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  // Enlace directo (?gestion=<id>), p. ej. desde su prospecto.
+  const linkedId = searchParams.get("gestion");
+  useEffect(() => {
+    if (!linkedId) return;
+    const found = data.find((item) => item.id === linkedId);
+    if (found) setDetailTarget(found);
+  }, [linkedId, data]);
+
+  const closeDetail = () => {
+    setDetailTarget(null);
+    if (linkedId) setSearchParams({}, { replace: true });
+  };
 
   useEffect(() => {
     if (!uid) return;
@@ -308,7 +323,7 @@ export const GestionModule = ({
       <GestionDetailDrawer
         gestion={detailTarget}
         isOpen={!!detailTarget}
-        onClose={() => setDetailTarget(null)}
+        onClose={closeDetail}
         service={bitacoraService}
         readOnly={!canEdit}
         esFia={Boolean(lineaFia)}

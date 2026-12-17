@@ -1,10 +1,13 @@
 export class ApiError extends Error {
   status: number;
+  /** Cuerpo de la respuesta, cuando trae más que el mensaje. */
+  data: unknown;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, data?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -64,9 +67,10 @@ export const apiRequest = async <T>(
 
   if (!response.ok) {
     let message = "Error al procesar la solicitud";
+    let payload: { message?: string } | undefined;
 
     try {
-      const payload = (await response.json()) as { message?: string };
+      payload = (await response.json()) as { message?: string };
       if (payload.message) {
         message = payload.message;
       }
@@ -74,7 +78,7 @@ export const apiRequest = async <T>(
       // ignore JSON parsing errors
     }
 
-    throw new ApiError(message, response.status);
+    throw new ApiError(message, response.status, payload);
   }
 
   if (response.status === 204) {

@@ -1,5 +1,5 @@
 import { differenceInCalendarDays, format, startOfDay } from "date-fns";
-import { ResultadoComercial } from "../types/models";
+import { Prospecto, ResultadoComercial } from "../types/models";
 import { toLocalDate } from "./dates";
 
 export const LOSS_REASONS = {
@@ -31,11 +31,11 @@ export const RESULT_LABELS: Record<ResultadoComercial, string> = {
 export const isCotizada = (item: { status: string; fechaCotizacion?: string | null }) =>
   Boolean(item.fechaCotizacion) || item.status === "Cerrado";
 
-// ── Prospectos, gestiones y reportería por periodo (cambios nov-2026) ───────
-// Fechas del caso:
-// - fechaIngreso    → "Fecha de prospecto" (registro del prospecto).
-// - fechaCotizacion → "Fecha de ingreso": paso de prospecto a gestión (al
-//                     cotizar). Un caso sin ella sigue siendo prospecto.
+// ── Prospectos, gestiones y reportería por periodo ──────────────────────────
+// Los prospectos tienen su propio módulo; la gestión nace al cotizar. Fechas
+// de una gestión:
+// - fechaIngreso    → "Fecha de prospecto" (cuándo se registró el prospecto).
+// - fechaCotizacion → cuándo pasó a gestión.
 // - fechaCierre     → "Fecha de cierre".
 
 export const DATE_LABELS = {
@@ -44,7 +44,7 @@ export const DATE_LABELS = {
   cierre: "Fecha de cierre",
 } as const;
 
-/** La etapa de contacto (primer contacto, cita, presentación...) no es gestión realizada. */
+/** Gestión sin fecha de cotización (FIA, que aún no separa sus prospectos). */
 export const isProspecto = (item: { status: string; fechaCotizacion?: string | null }) =>
   !isCotizada(item);
 
@@ -87,30 +87,31 @@ const inRange = (value: string | null | undefined, from: string, to: string) => 
   return true;
 };
 
+/** Prospectos registrados en el periodo. */
+export const prospectosEnPeriodo = (prospectos: Prospecto[], from: string, to: string) =>
+  prospectos.filter((prospecto) => inRange(prospecto.fechaIngreso, from, to));
+
 /**
- * Separa los casos de un periodo según la fecha que corresponde a cada
- * métrica, para que un caso que entró en meses anteriores y se cerró en este
- * mes cuente en el reporte de este mes:
- * - prospectos: aún sin fecha de ingreso, registrados en el periodo.
- * - gestiones: con fecha de ingreso en el periodo (gestión realizada).
+ * Separa las gestiones de un periodo según la fecha que corresponde a cada
+ * métrica, para que una que entró en meses anteriores y se cerró en este mes
+ * cuente en el reporte de este mes:
+ * - gestiones: cotizadas en el periodo.
  * - cerradas: status "Cerrado" con fecha de cierre en el periodo.
- * - all: unión de los tres (para gráficas y resúmenes detallados).
+ * - all: unión de ambas (para gráficas y resúmenes detallados).
  */
 export const splitPeriod = <T extends PeriodItem>(items: T[], from: string, to: string) => {
-  const prospectos = items.filter((i) => isProspecto(i) && inRange(i.fechaIngreso, from, to));
   const gestiones = items.filter(
     (i) => isCotizada(i) && inRange(i.fechaCotizacion ?? i.fechaCierre ?? i.fechaIngreso, from, to),
   );
   const cerradas = items.filter(
     (i) => i.status === "Cerrado" && inRange(i.fechaCierre ?? i.fechaCotizacion ?? i.fechaIngreso, from, to),
   );
-  const seen = new Set<T>([...prospectos, ...gestiones, ...cerradas]);
+  const seen = new Set<T>([...gestiones, ...cerradas]);
   const all = items.filter((i) => seen.has(i));
   // Conversión por cohorte: de las gestiones que ingresaron en el periodo,
   // cuántas ya se cerraron (nunca pasa de 100%).
   const gestionesCerradas = gestiones.filter((i) => i.status === "Cerrado").length;
   return {
-    prospectos,
     gestiones,
     cerradas,
     all,
@@ -129,14 +130,25 @@ export type ProductoBreakdownRow = {
   primaD: number;
 };
 
-/** Cuadro de reportería por producto (gestiones, cerradas, conversión, prima). */
+/**
+ * Cuadro de reportería por producto (gestiones, cerradas, conversión, prima).
+ * Los prospectos cuentan en su producto de interés.
+ */
 export const breakdownByProducto = <T extends PeriodItem>(
   items: T[],
+  prospectos: Prospecto[],
   from: string,
   to: string,
   primaOf: (item: T) => number,
 ): ProductoBreakdownRow[] => {
-  const groups = new Map<string, T[]>();
+  const prospectosPorProducto = new Map<string, number>();
+  for (const prospecto of prospectosEnPeriodo(prospectos, from, to)) {
+    const key = productoLabel(prospecto.productoInteres);
+    prospectosPorProducto.set(key, (prospectosPorProducto.get(key) ?? 0) + 1);
+  }
+  const groups = new Map<string, T[]>(
+    Array.from(prospectosPorProducto.keys(), (key) => [key, []]),
+  );
   for (const item of items) {
     const key = productoLabel(item.producto);
     groups.set(key, [...(groups.get(key) ?? []), item]);
@@ -148,7 +160,7 @@ export const breakdownByProducto = <T extends PeriodItem>(
         period.cerradas.filter((i) => i.moneda === moneda).reduce((s, i) => s + (primaOf(i) || 0), 0);
       return {
         producto,
-        prospectos: period.prospectos.length,
+        prospectos: prospectosPorProducto.get(producto) ?? 0,
         gestiones: period.gestiones.length,
         cerradas: period.cerradas.length,
         conversion: period.conversion,

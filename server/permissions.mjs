@@ -18,6 +18,9 @@ const GESTION = ["ver", "editar", "total"];
 export const MODULOS = {
   issa: {
     dashboard: ["ver"],
+    // Quien puede editar una línea recibe además los prospectos que Comercial
+    // le envía, tenga o no este módulo (ver routes/prospectos.mjs).
+    prospectos: GESTION,
     ventas: GESTION,
     ventas_vida: GESTION,
     ventas_salud: GESTION,
@@ -57,6 +60,7 @@ export const ROLES_INICIALES = [
     alcance: "todos",
     modulos: {
       dashboard: "ver",
+      prospectos: "total",
       ventas: "total",
       ventas_vida: "ver",
       ventas_salud: "ver",
@@ -73,6 +77,7 @@ export const ROLES_INICIALES = [
     alcance: "propios",
     modulos: {
       dashboard: "ver",
+      prospectos: "editar",
       ventas: "editar",
       cotizaciones: "ver",
       cotizador_vehiculo: "editar",

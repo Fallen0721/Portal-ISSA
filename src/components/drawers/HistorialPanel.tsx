@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { ResultadoComercial } from "../../types/models";
 import { DATE_LABELS } from "../../utils/commercialWorkflow";
@@ -46,11 +47,13 @@ export interface ResumenGestion {
   fechaCierre?: string | null;
   fechaRenovacion?: string | null;
   observaciones?: string;
+  /** Enlace al prospecto del que nació la gestión. */
+  prospectoId?: string | null;
   /** FIA llama "registro" a la fecha de entrada. */
   labelIngreso?: string;
 }
 
-const Dato = ({ label, children }: { label: string; children: ReactNode }) => (
+export const Dato = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="min-w-0">
     <dt className={textStyles.label}>{label}</dt>
     <dd className="mt-0.5 text-[14px] leading-[18px] text-slate-900 [overflow-wrap:anywhere]">
@@ -89,6 +92,13 @@ export const GestionResumen = ({ gestion }: { gestion: ResumenGestion }) => {
           <Dato label="Observaciones">{gestion.observaciones}</Dato>
         </div>
       ) : null}
+      {gestion.prospectoId ? (
+        <div className="col-span-full">
+          <Link to={`/prospectos?id=${gestion.prospectoId}`} className={buttonStyles.link}>
+            Ver el prospecto y su seguimiento
+          </Link>
+        </div>
+      ) : null}
     </dl>
   );
 };
@@ -98,7 +108,7 @@ export const GestionResumen = ({ gestion }: { gestion: ResumenGestion }) => {
 export interface EntradaHistorial {
   id: string;
   nombreUsuario: string | null;
-  tipo: "estado" | "actividad" | "cotizacion";
+  tipo: "estado" | "actividad" | "cotizacion" | "movimiento";
   contenido: string;
   datosExtra?: { de?: string; a?: string } | null;
   fechaInicio: string | null;

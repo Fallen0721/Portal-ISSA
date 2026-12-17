@@ -6,8 +6,10 @@ import {
   ProductoBreakdownRow,
   breakdownByProducto,
   isCotizada,
+  prospectosEnPeriodo,
   splitPeriod,
 } from "../../utils/commercialWorkflow";
+import type { Prospecto } from "../../types/models";
 import { exportDashboardPdf } from "../../utils/exportDashboardPdf";
 import { formatCurrency } from "../../utils/format";
 import { BarList, countBy } from "../charts/BarList";
@@ -233,18 +235,20 @@ export const ProductoBreakdownTable = ({ rows }: { rows: ProductoBreakdownRow[] 
 };
 
 /**
- * Cifras de Personas/Daños: prospectos aparte (la etapa de contacto no es
- * gestión realizada), gestiones por fecha de ingreso y ventas por fecha de
- * cierre, más el cuadro por producto.
+ * Cifras de Personas/Daños: prospectos que Comercial envió a la línea,
+ * gestiones por fecha de cotización y ventas por fecha de cierre, más el cuadro
+ * por producto.
  */
 export const GestionPeriodKpis = <T extends PeriodItem>({
   items,
+  prospectos,
   dateFrom,
   dateTo,
   primaOf,
   primaLabel = "Prima neta",
 }: {
   items: T[];
+  prospectos: Prospecto[];
   dateFrom: string;
   dateTo: string;
   primaOf: (item: T) => number;
@@ -252,8 +256,8 @@ export const GestionPeriodKpis = <T extends PeriodItem>({
 }) => {
   const period = useMemo(() => splitPeriod(items, dateFrom, dateTo), [items, dateFrom, dateTo]);
   const breakdown = useMemo(
-    () => breakdownByProducto(items, dateFrom, dateTo, primaOf),
-    [items, dateFrom, dateTo, primaOf],
+    () => breakdownByProducto(items, prospectos, dateFrom, dateTo, primaOf),
+    [items, prospectos, dateFrom, dateTo, primaOf],
   );
   const prima = (moneda: string) =>
     period.cerradas.filter((i) => i.moneda === moneda).reduce((s, i) => s + (primaOf(i) || 0), 0);
@@ -261,7 +265,10 @@ export const GestionPeriodKpis = <T extends PeriodItem>({
   return (
     <>
       <KpiBand data-pdf-page-section>
-        <Kpi label="Prospectos" value={period.prospectos.length} />
+        <Kpi
+          label="Prospectos recibidos"
+          value={prospectosEnPeriodo(prospectos, dateFrom, dateTo).length}
+        />
         <Kpi label="Gestiones del periodo" value={period.gestiones.length} />
         <Kpi label="Gestiones pendientes" value={period.activas.length} />
         <Kpi label="Ventas cerradas" value={period.cerradas.length} />

@@ -139,8 +139,8 @@ export const GestionFormDrawer = ({
   autoNewCotizacion = false,
   onCotizacionesSaved,
 }: GestionFormDrawerProps) => {
-  // Portal ISSA: prospectos sin producto/compañía y fecha de prospecto
-  // editable. Las cotizaciones por compañía aplican a ISSA y FIA.
+  // Portal ISSA: fecha de prospecto editable y producto/compañía obligatorios
+  // al cotizar. Las cotizaciones por compañía aplican a ISSA y FIA.
   const prospectMode = !lineaFia;
   const cotizacionesService = COTIZACIONES_SERVICES[productArea];
   const [companiaElegida, setCompaniaElegida] = useState<string | null>(null);
@@ -324,7 +324,7 @@ export const GestionFormDrawer = ({
         ["pendiente", "ganada"].includes(selectedStatus.resultado);
       if (requiresData && (!formData.producto || !formData.compania)) {
         setFormError(
-          `Para el status "${formData.status}" debes indicar producto y compañía. En etapa de contacto (primer contacto, cita, presentación) pueden quedar vacíos.`,
+          `Para el status "${formData.status}" debes indicar producto y compañía. Si todavía no se cotiza, regístralo en Prospectos.`,
         );
         return;
       }
@@ -560,7 +560,7 @@ export const GestionFormDrawer = ({
                 ? `Compañía y producto vienen de la cotización elegida (${companiaElegida}). Para corregirlos, edita esa cotización.`
                 : conCotizaciones
                   ? "La compañía se cambia en las cotizaciones de arriba."
-                  : "Producto y compañía son opcionales mientras es prospecto; se piden al pasar a cotización."}
+                  : "Al guardar con una compañía, su cotización se registra sola."}
             </FieldHint>
           )}
 

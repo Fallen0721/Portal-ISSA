@@ -240,6 +240,7 @@ cotizacionesRouter.post(
           numero_poliza,
           fecha_ingreso,
           fecha_vigencia,
+          fecha_cotizacion,
           dias_proceso,
           asegurado,
           tipo_venta,
@@ -259,13 +260,14 @@ cotizacionesRouter.post(
           prima_basica_compensable,
           creado_en,
           actualizado_en
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
         [
           ventaId,
           "",
           timestamp,
           null,
+          timestamp,
           0,
           normalizeText(quote.formData?.fullName),
           "Nueva",
@@ -316,7 +318,7 @@ cotizacionesRouter.post(
     // El cotizador ya cotizó con esa compañía: cuenta desde que pasa a gestión.
     await sincronizarCotizacion({
       tabla: "ventas",
-      record: { ...venta, fechaCotizacion: venta.fechaCotizacion ?? quote.createdAt },
+      record: { ...venta, fechaCotizacion: quote.createdAt },
       usuarioId: req.user.id,
     });
     res.json(venta);

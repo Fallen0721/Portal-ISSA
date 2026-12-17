@@ -3,7 +3,7 @@ import { NotificacionesService } from "../services/notificaciones.service";
 
 export interface Notification {
   id: string;
-  type: "venta_nueva" | "cotizacion_convertida" | "permiso_solicitado" | "system" | "mencion" | "cambio_status";
+  type: "venta_nueva" | "cotizacion_convertida" | "permiso_solicitado" | "system" | "mencion" | "cambio_status" | "prospecto";
   title: string;
   message: string;
   createdAt: string;

@@ -94,7 +94,7 @@ const assertUserExists = async (userId) => {
 
 // El vendedor debe ser del catálogo del portal o un usuario del sistema. Se
 // permite conservar el valor actual (histórico) y el nombre del propio usuario.
-const assertVendorAllowed = async (vendorName, { portal, allowed }) => {
+export const assertVendorAllowed = async (vendorName, { portal, allowed }) => {
   if (!vendorName || allowed.includes(vendorName)) return;
 
   const [catalogRows] = await getPool().query(
@@ -136,8 +136,8 @@ export const createGestionRouter = ({
   dateRules = [],
   // FIA no usa los campos de compat de alianza/agente/ramo/oficial de negocios.
   includeLegacyFields = true,
-  // Portal ISSA: prospectos sin producto/compañía hasta cotizar, fecha de
-  // prospecto editable y varias cotizaciones (una por compañía) por gestión.
+  // Portal ISSA: fecha de prospecto editable, siempre al menos en cotización y
+  // varias cotizaciones (una por compañía) por gestión.
   prospectMode = false,
   // Varias cotizaciones (una por compañía) por gestión, con elección de la
   // compañía ganadora. Va con prospectMode en ISSA; FIA lo activa sin las

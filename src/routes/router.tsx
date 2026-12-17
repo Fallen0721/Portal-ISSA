@@ -3,6 +3,7 @@ import { Shell } from "../components/layout/Shell";
 import { RequireAuth } from "../components/auth/RequireAuth";
 import { InicioPage } from "../pages/InicioPage";
 import { DashboardPage } from "../pages/DashboardPage";
+import { ProspectosPage } from "../pages/ProspectosPage";
 import { VentasPage } from "../pages/VentasPage";
 import { CotizacionesPage } from "../pages/CotizacionesPage";
 import { CotizadorPage } from "../pages/CotizadorPage";
@@ -21,6 +22,7 @@ import { GestionFiaVidaPage } from "../pages/fia/GestionFiaVidaPage";
 import { GestionFiaViajePage } from "../pages/fia/GestionFiaViajePage";
 import { OpcionesFiaPage } from "../pages/OpcionesFiaPage";
 import { PermisosPage } from "../pages/PermisosPage";
+import { canOpenProspectos } from "../utils/permissions";
 
 export const AppRouter = () => {
   return (
@@ -40,6 +42,10 @@ export const AppRouter = () => {
 
           {/* ── Portal ISSA ── */}
           <Route element={<RequireAuth portal="issa" />}>
+            <Route element={<RequireAuth allow={canOpenProspectos} />}>
+              <Route path="/prospectos" element={<ProspectosPage />} />
+            </Route>
+
             <Route element={<RequireAuth modules={["ventas_vida", "ventas_salud"]} />}>
               <Route path="/personas" element={<PersonasLayout />}>
                 <Route path="vida" element={<GestionVidaPage />} />

@@ -62,7 +62,7 @@ const emptyForm: VentaMutationInput = {
   tipo: "Nueva",
   producto: "",
   compania: "",
-  status: VentaStatus.PRIMER_CONTACTO_REALIZADO,
+  status: "Cotización en proceso",
   moneda: "L",
   sumaAsegurada: 0,
   primaNetaAnual: 0,
@@ -314,7 +314,7 @@ export const VentaFormDrawer = ({
           />
         )}
 
-        <FormSection title="Datos del prospecto">
+        <FormSection title="Datos del asegurado">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <InputField
               label="No. Póliza / Referencia"
@@ -452,7 +452,7 @@ export const VentaFormDrawer = ({
               ? `Compañía y producto vienen de la cotización elegida (${companiaElegida}). Para corregirlos, edita esa cotización.`
               : conCotizaciones
                 ? "La compañía se cambia en las cotizaciones de arriba."
-                : "Producto y compañía son opcionales. Al pasar a cotización, la de esa compañía se registra sola."}
+                : "Al guardar con una compañía, su cotización se registra sola."}
           </FieldHint>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -518,7 +518,7 @@ export const VentaFormDrawer = ({
             <InputField
               label={DATE_LABELS.ingreso}
               type="date"
-              title="Se llena sola cuando el prospecto pasa a cotización"
+              title="Si la dejas vacía, se usa la de hoy"
               value={toNullableDateKey(formData.fechaCotizacion) ?? ""}
               onChange={(event) => handleChange("fechaCotizacion", event.target.value || null)}
             />

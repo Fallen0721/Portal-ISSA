@@ -8,10 +8,11 @@ import {
   LayoutDashboard,
   Shield,
   SlidersHorizontal,
+  UserPlus,
   type LucideIcon,
 } from "lucide-react";
 import { AppPortal, AppUser, ModuleKey } from "../../types/models";
-import { can, isAdmin } from "../../utils/permissions";
+import { can, canOpenProspectos, isAdmin } from "../../utils/permissions";
 
 export interface NavItem {
   to: string;
@@ -21,6 +22,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** La ve quien tenga acceso a alguno de estos módulos. Sin módulos: solo el administrador. */
   modules?: ModuleKey[];
+  /** Regla propia, cuando no basta con los módulos. */
+  allow?: (user: AppUser) => boolean;
   /** Se abre desde el menú de la cuenta: no sale en el lanzador ni en el inicio. */
   inAccountMenu?: boolean;
 }
@@ -35,23 +38,30 @@ export const NAV_BY_PORTAL: Record<AppPortal, NavItem[]> = {
       modules: ["dashboard"],
     },
     {
+      to: "/prospectos",
+      label: "Prospectos",
+      description: "Primer contacto, citas y seguimiento hasta cotizar.",
+      icon: UserPlus,
+      allow: canOpenProspectos,
+    },
+    {
       to: "/personas",
       label: "Gestión Personas",
-      description: "Prospectos, cotizaciones y pólizas de Vida y Salud.",
+      description: "Cotizaciones y pólizas de Vida y Salud.",
       icon: FileText,
       modules: ["ventas_vida", "ventas_salud"],
     },
     {
       to: "/danos",
       label: "Riesgos Generales",
-      description: "Prospectos, cotizaciones y pólizas de riesgos generales.",
+      description: "Cotizaciones y pólizas de riesgos generales.",
       icon: FileText,
       modules: ["ventas_generales"],
     },
     {
       to: "/ventas",
       label: "Gestión Comercial",
-      description: "Prospectos, cotizaciones por compañía y cierres.",
+      description: "Cotizaciones por compañía, trámite y cierres.",
       icon: FileText,
       modules: ["ventas"],
     },
@@ -148,9 +158,10 @@ export const isNavItemActive = (item: NavItem, pathname: string) =>
     : matchesPrefix(pathname, item.to);
 
 const itemsFor = (portal: AppPortal, user: AppUser) =>
-  NAV_BY_PORTAL[portal].filter((item) =>
-    item.modules ? item.modules.some((module) => can(user, module)) : isAdmin(user),
-  );
+  NAV_BY_PORTAL[portal].filter((item) => {
+    if (item.allow) return item.allow(user);
+    return item.modules ? item.modules.some((module) => can(user, module)) : isAdmin(user);
+  });
 
 /** Secciones del rol: lanzador de la barra superior y tarjetas del inicio. */
 export const navItemsFor = (portal: AppPortal, user: AppUser) =>

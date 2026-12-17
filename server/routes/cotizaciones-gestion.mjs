@@ -151,8 +151,8 @@ const aplicarCotizacionElegida = async (executor, tabla, registroId, cot) => {
   );
 };
 
-const insertCotizacion = (cot) =>
-  getPool().query(
+export const insertCotizacion = (cot, executor = getPool()) =>
+  executor.query(
     `INSERT INTO cotizaciones_gestion
       (id, registro_tabla, registro_id, tipo_cotizacion, compania, producto, moneda,
        suma_asegurada, prima, fecha_cotizacion, estado, elegida, bloqueada,

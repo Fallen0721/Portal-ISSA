@@ -39,6 +39,7 @@ const ADMINISTRAR: LevelOption[] = [{ value: "total", label: "Administrar" }];
 export const MODULES_BY_PORTAL: Record<AppPortal, ModuleDefinition[]> = {
   issa: [
     { key: "dashboard", label: "Dashboard", levels: ACCESO },
+    { key: "prospectos", label: "Prospectos", levels: GESTION },
     { key: "ventas", label: "Gestión Comercial", levels: GESTION },
     { key: "ventas_vida", label: "Personas: Vida", levels: GESTION },
     { key: "ventas_salud", label: "Personas: Salud", levels: GESTION },
@@ -83,6 +84,15 @@ export const can = (user: AppUser, module: ModuleKey, level: ModuleLevel = "ver"
   const granted = user.modules[module];
   return isAdmin(user) || (granted !== undefined && NIVELES[granted] >= NIVELES[level]);
 };
+
+const LINEAS_ISSA = ["ventas", "ventas_vida", "ventas_salud", "ventas_generales"] as const;
+
+/**
+ * Prospectos: quien tiene el módulo y, además, quien trabaja una línea, porque
+ * recibe los que Comercial le envía.
+ */
+export const canOpenProspectos = (user: AppUser) =>
+  can(user, "prospectos") || LINEAS_ISSA.some((linea) => can(user, linea, "editar"));
 
 /** Ve y modifica los registros de todos (gerencia). */
 export const canManageAll = (user: AppUser) => isAdmin(user) || user.scope === "todos";

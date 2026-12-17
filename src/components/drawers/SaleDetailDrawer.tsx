@@ -13,12 +13,11 @@ interface Props {
   readOnly?: boolean;
 }
 
-type FiltroTipo = "all" | "prospecto" | "venta" | "cotizacion" | "actividad";
+type FiltroTipo = "all" | "estado" | "cotizacion" | "actividad";
 
 const FILTROS: { value: FiltroTipo; label: string }[] = [
   { value: "all", label: "Todos" },
-  { value: "prospecto", label: "Prospectos" },
-  { value: "venta", label: "Ventas" },
+  { value: "estado", label: "Cambios de status" },
   { value: "cotizacion", label: "Cotizaciones" },
   { value: "actividad", label: "Actividades" },
 ];
@@ -67,14 +66,7 @@ export const SaleDetailDrawer = ({ sale, isOpen, onClose, readOnly = false }: Pr
     setEntradas((prev) => prev.map((e) => (e.id === entradaId ? updated : e)));
   };
 
-  const entradasFiltradas =
-    filtro === "all"
-      ? entradas
-      : filtro === "actividad" || filtro === "cotizacion"
-        ? entradas.filter((e) => e.tipo === filtro)
-        : entradas.filter(
-            (e) => e.tipo === "estado" && e.datosExtra?.tipoEstado === filtro,
-          );
+  const entradasFiltradas = entradas.filter((e) => filtro === "all" || e.tipo === filtro);
 
   return (
     <Drawer isOpen={isOpen} onClose={onClose} title={sale.asegurado} subtitle={sale.no || "Sin número de póliza"} width="lg">

@@ -14,13 +14,14 @@ import {
   subYears,
 } from "date-fns";
 import { Kpi, KpiBand } from "../ui/KpiBand";
-import { Venta } from "../../types/models";
+import { Prospecto, Venta } from "../../types/models";
 import { formatCurrency } from "../../utils/format";
-import { splitPeriod } from "../../utils/commercialWorkflow";
+import { prospectosEnPeriodo, splitPeriod } from "../../utils/commercialWorkflow";
 import { DashboardDateFilter } from "../../services/compensation.service";
 
 interface KpiGridProps {
   ventas: Venta[];
+  prospectos: Prospecto[];
   allVentas?: Venta[];
   dateFilter?: DashboardDateFilter;
   /** Rango elegido en el dashboard ("YYYY-MM-DD"); vacío = sin límite. */
@@ -72,13 +73,14 @@ const primaPorMoneda = (ventas: Venta[], moneda: "L" | "$") =>
 
 export const KpiGrid = ({
   ventas,
+  prospectos,
   allVentas,
   dateFilter,
   dateFrom = "",
   dateTo = "",
 }: KpiGridProps) => {
-  // Cada métrica usa su fecha: prospectos por fecha de prospecto, gestiones
-  // por fecha de ingreso y ventas por fecha de cierre (un caso de meses
+  // Cada métrica usa su fecha: prospectos por fecha de registro, gestiones por
+  // fecha de cotización y ventas por fecha de cierre (un caso de meses
   // anteriores cerrado en este periodo cuenta en este periodo).
   const period = useMemo(() => splitPeriod(ventas, dateFrom, dateTo), [ventas, dateFrom, dateTo]);
   const totalPrimaL = primaPorMoneda(period.cerradas, "L");
@@ -117,7 +119,7 @@ export const KpiGrid = ({
 
   return (
     <KpiBand data-pdf-page-section>
-      <Kpi label="Prospectos" value={period.prospectos.length} />
+      <Kpi label="Prospectos" value={prospectosEnPeriodo(prospectos, dateFrom, dateTo).length} />
       <Kpi label="Gestiones del periodo" value={gestionesPeriodo} />
       <Kpi label="Gestiones activas" value={gestionesActivas} caption={tendencia(trends?.gestiones)} />
       <Kpi label="Ventas del periodo" value={ventasPeriodo} caption={tendencia(trends?.ventas)} />

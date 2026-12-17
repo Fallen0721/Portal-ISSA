@@ -292,6 +292,7 @@ export const mapVenta = (row) => ({
   motivoPerdida: row.motivo_perdida ?? null,
   motivoCancelacion: row.motivo_cancelacion ?? null,
   observaciones: row.observaciones ?? undefined,
+  prospectoId: row.prospecto_id ?? null,
   source: row.fuente_registro ?? undefined,
   cotizacionId: row.cotizacion_id ?? undefined,
   compensationPlan: row.plan_compensacion ?? "none",
@@ -361,6 +362,7 @@ const mapGestionRow = (row) => ({
   canal: row.canal,
   ownerUserId: row.usuario_propietario_id,
   observaciones: row.observaciones ?? undefined,
+  prospectoId: row.prospecto_id ?? null,
 });
 
 export const mapVentaVida = mapGestionRow;
@@ -701,10 +703,9 @@ export const resolveCommercialFields = async ({
   body,
   current = {},
   timestamp = toDbDateTime(new Date()),
-  // Reglas de prospección (portal ISSA): la "fecha de ingreso" (columna
-  // fecha_cotizacion) marca el paso de prospecto a gestión. Solo se llena sola
-  // si el caso sigue vivo o se ganó (un prospecto perdido en contacto sigue
-  // siendo prospecto) y, una vez en cotización, no puede quedar vacía.
+  // Portal ISSA: los prospectos viven en su propio módulo, así que toda
+  // gestión está al menos en cotización y su fecha (columna fecha_cotizacion)
+  // no puede quedar vacía.
   prospectRules = false,
 }) => {
   const automation = await getStatusAutomation(area, status);
@@ -719,7 +720,7 @@ export const resolveCommercialFields = async ({
         : advancesToGestion
           ? timestamp
           : null;
-  if (prospectRules && advancesToGestion && !fechaCotizacion) {
+  if (prospectRules && !fechaCotizacion) {
     fechaCotizacion = current.fechaCotizacion
       ? toDbDateTime(current.fechaCotizacion)
       : timestamp;
@@ -796,9 +797,8 @@ export const resolveCommercialFields = async ({
   };
 };
 
-// Prospección (portal ISSA): producto y compañía se pueden dejar vacíos
-// mientras el caso está en etapa de contacto, pero se exigen al pasar a
-// cotización o después (salvo que el caso se pierda o cancele).
+// Portal ISSA: producto y compañía se exigen desde la etapa de cotización
+// (salvo que el caso se pierda o cancele).
 export const assertProspectFields = ({ automation, producto, compania }) => {
   const requiresData =
     automation.marcaCotizacion &&

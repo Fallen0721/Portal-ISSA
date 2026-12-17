@@ -30,6 +30,7 @@ const createBitacoraGestionService = (basePath: string): BitacoraGestionService 
     ),
 });
 
+export const ProspectosBitacoraService = createBitacoraGestionService("/api/prospectos");
 export const VentasGeneralesBitacoraService = createBitacoraGestionService(
   "/api/ventas-generales",
 );

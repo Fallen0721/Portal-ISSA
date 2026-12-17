@@ -913,6 +913,13 @@ const ensureColumnDefinition = async (tableName, columnName, definition) => {
   );
 };
 
+/** Status con que nace una gestión al cotizar un prospecto, según el área. */
+export const STATUS_COTIZANDO_SQL = `
+  SELECT nombre FROM estados_gestion
+  WHERE area = ? AND activo = 1 AND marca_cotizacion = 1 AND resultado = 'pendiente'
+  ORDER BY nombre = 'Cotización en proceso' DESC, etapa LIKE '%COTIZ%' DESC, nombre ASC
+  LIMIT 1`;
+
 // Migraciones de columnas: siempre se ejecutan (son idempotentes) para que
 // los entornos de producción con DB_BOOTSTRAP_ENABLED=false reciban los
 // ALTER TABLE y CREATE TABLE necesarios al arrancar el servidor.
@@ -954,6 +961,212 @@ const runOnce = async (name, migrate) => {
     "INSERT INTO migraciones_aplicadas (nombre, aplicada_en) VALUES (?, NOW())",
     [name],
   );
+};
+
+// ── Módulo Prospectos (Portal ISSA, dic-2026) ───────────────────────────────
+// Antes un prospecto era una gestión sin fecha de cotización. Ahora tiene su
+// propia tabla y la gestión nace al cotizar, enlazada por `prospecto_id`.
+
+const GESTIONES_CON_PROSPECTO = [
+  { tabla: "ventas", columnaStatus: "estado_venta", area: "comercial", bitacora: "bitacora_ventas", fk: "venta_id" },
+  { tabla: "ventas_vida", columnaStatus: "estado", area: "personas", bitacora: "bitacora_vida", fk: "registro_id" },
+  { tabla: "ventas_salud", columnaStatus: "estado", area: "personas", bitacora: "bitacora_salud", fk: "registro_id" },
+  { tabla: "ventas_generales", columnaStatus: "estado", area: "danos", bitacora: "bitacora_generales", fk: "registro_id" },
+];
+
+const estadoDeProspecto = (status, resultado) => {
+  if (resultado === "perdida") return "Perdido";
+  if (status === "Cita programada" || status === "Presentación realizada") return status;
+  return status === "No contactado" ? "Nuevo" : "Contactado";
+};
+
+// Pasa a Prospectos una gestión que seguía en etapa de contacto. Sin
+// cotizaciones, se mueve entera (con su historial y una copia de respaldo); con
+// cotizaciones, se queda como gestión y se le crea su prospecto.
+const separarProspecto = async (connection, linea, row, cotizaciones) => {
+  const { tabla, columnaStatus, area, bitacora, fk } = linea;
+  const status = row[columnaStatus];
+  const conCotizaciones = cotizaciones.length > 0;
+  const prospectoId = conCotizaciones ? randomUUID() : row.id;
+  const [[{ ahora }]] = await connection.query("SELECT NOW() AS ahora");
+  const estado = conCotizaciones ? "Convertido" : estadoDeProspecto(status, row.resultado_comercial);
+
+  await connection.query(
+    `INSERT INTO prospectos
+      (id, nombre, telefono, correo, canal, producto_interes, linea, envio_pendiente, estado,
+       motivo_perdida, fecha_ingreso, fecha_conversion, observaciones, datos_previos,
+       vendedor_nombre, usuario_propietario_id, creado_en, actualizado_en)
+     VALUES (?, ?, '', NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      prospectoId,
+      row.asegurado,
+      row.canal,
+      row.producto?.trim() || null,
+      tabla,
+      tabla !== "ventas" && !conCotizaciones && estado !== "Perdido" ? 1 : 0,
+      estado,
+      estado === "Perdido" ? row.motivo_perdida || status : null,
+      row.fecha_ingreso,
+      conCotizaciones ? cotizaciones[0].fecha_cotizacion : null,
+      row.observaciones,
+      conCotizaciones ? null : JSON.stringify(row),
+      row.vendedor_nombre || row.creado_por_nombre || "",
+      row.usuario_propietario_id,
+      row.creado_en,
+      ahora,
+    ],
+  );
+
+  if (conCotizaciones) {
+    // Un caso ya perdido conserva su status.
+    const [[cotizando]] = await connection.query(STATUS_COTIZANDO_SQL, [area]);
+    const abierta = row.resultado_comercial === "pendiente";
+    const nuevo = (abierta && cotizando?.nombre) || status;
+    await connection.query(
+      `UPDATE ${tabla} SET prospecto_id = ?, fecha_cotizacion = ?, ${columnaStatus} = ? WHERE id = ?`,
+      [prospectoId, cotizaciones[0].fecha_cotizacion, nuevo, row.id],
+    );
+    await connection.query(
+      `INSERT INTO ${bitacora} (id, ${fk}, tipo, contenido, datos_extra, creado_en)
+       VALUES (UUID(), ?, 'estado', ?, ?, ?)`,
+      [
+        row.id,
+        `Status cambiado: ${status} → ${nuevo}. La gestión ya tenía cotizaciones y quedó enlazada a su prospecto`,
+        JSON.stringify({ de: status, a: nuevo }),
+        ahora,
+      ],
+    );
+    return;
+  }
+
+  const [historial] = await connection.query(`SELECT * FROM ${bitacora} WHERE ${fk} = ?`, [row.id]);
+  await connection.query(
+    `INSERT INTO respaldo_prospectos_movidos (id, registro_tabla, registro, historial, creado_en)
+     VALUES (?, ?, ?, ?, ?)`,
+    [row.id, tabla, JSON.stringify(row), JSON.stringify(historial), ahora],
+  );
+  await connection.query(
+    `INSERT INTO bitacora_prospectos
+      (id, registro_id, usuario_id, tipo, contenido, datos_extra, fecha_inicio, fecha_fin_aprox,
+       finalizada, finalizada_en, creado_en)
+     SELECT id, ${fk}, usuario_id, tipo, contenido, datos_extra, fecha_inicio, fecha_fin_aprox,
+       finalizada, finalizada_en, creado_en
+     FROM ${bitacora} WHERE ${fk} = ?`,
+    [row.id],
+  );
+  await connection.query(
+    `INSERT INTO bitacora_prospectos (id, registro_id, tipo, contenido, creado_en)
+     VALUES (UUID(), ?, 'movimiento', ?, ?)`,
+    [row.id, `Pasó de Gestiones a Prospectos. Tenía el status "${status}"`, ahora],
+  );
+  await connection.query("UPDATE notificaciones SET ruta_destino = ? WHERE ruta_destino = ?", [
+    `/prospectos?id=${row.id}`,
+    `/ventas?sale=${row.id}`,
+  ]);
+  await connection.query(`DELETE FROM ${tabla} WHERE id = ?`, [row.id]);
+};
+
+const migrarProspectos = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS prospectos (
+      id                     CHAR(36) PRIMARY KEY,
+      nombre                 VARCHAR(190) NOT NULL,
+      telefono               VARCHAR(80) NOT NULL DEFAULT '',
+      correo                 VARCHAR(190) NULL,
+      canal                  VARCHAR(80) NOT NULL DEFAULT '',
+      producto_interes       VARCHAR(190) NULL,
+      linea                  VARCHAR(40) NOT NULL DEFAULT 'ventas',
+      envio_pendiente        TINYINT(1) NOT NULL DEFAULT 0,
+      estado                 VARCHAR(40) NOT NULL,
+      motivo_perdida         VARCHAR(190) NULL,
+      fecha_ingreso          DATETIME NOT NULL,
+      fecha_conversion       DATETIME NULL,
+      observaciones          TEXT NULL,
+      datos_previos          JSON NULL,
+      vendedor_nombre        VARCHAR(190) NOT NULL,
+      usuario_propietario_id CHAR(36) NOT NULL,
+      creado_en              DATETIME NOT NULL,
+      actualizado_en         DATETIME NOT NULL,
+      INDEX idx_prospectos_propietario (usuario_propietario_id),
+      INDEX idx_prospectos_linea (linea, envio_pendiente),
+      CONSTRAINT fk_prospectos_propietario
+        FOREIGN KEY (usuario_propietario_id) REFERENCES usuarios(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  await pool.query(bitacoraGestionTableSql("bitacora_prospectos", "prospectos"));
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS respaldo_prospectos_movidos (
+      id             CHAR(36) PRIMARY KEY,
+      registro_tabla VARCHAR(40) NOT NULL,
+      registro       JSON NOT NULL,
+      historial      JSON NULL,
+      creado_en      DATETIME NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  for (const { tabla } of GESTIONES_CON_PROSPECTO) {
+    await ensureColumnExists(tabla, "prospecto_id", "CHAR(36) NULL");
+    const [indices] = await pool.query(
+      `SELECT 1 FROM information_schema.STATISTICS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1`,
+      [tabla, `idx_${tabla}_prospecto`],
+    );
+    if (!indices[0]) {
+      await pool.query(`ALTER TABLE ${tabla} ADD INDEX idx_${tabla}_prospecto (prospecto_id)`);
+    }
+  }
+
+  // Los roles que ya existen reciben el módulo con el mismo nivel que tienen en
+  // Gestión Comercial: es Comercial quien registra los prospectos.
+  await runOnce("2026-12-17_modulo_prospectos_roles", async () => {
+    const [roles] = await pool.query("SELECT clave, modulos FROM roles WHERE portal = 'issa'");
+    for (const rol of roles) {
+      const modulos = typeof rol.modulos === "string" ? JSON.parse(rol.modulos) : (rol.modulos ?? {});
+      if (!modulos.ventas || modulos.prospectos) continue;
+      await pool.query("UPDATE roles SET modulos = ? WHERE clave = ?", [
+        JSON.stringify({ ...modulos, prospectos: modulos.ventas }),
+        rol.clave,
+      ]);
+    }
+  });
+
+  await runOnce("2026-12-17_separar_prospectos", async () => {
+    for (const linea of GESTIONES_CON_PROSPECTO) {
+      const { tabla, columnaStatus, area } = linea;
+      // Ya cotizadas, ganadas o declinadas por una compañía: son gestiones a las
+      // que solo les faltaba la fecha (p. ej. las del cotizador de viaje).
+      await pool.query(
+        `UPDATE ${tabla} v
+         LEFT JOIN estados_gestion e ON e.area = ? AND e.nombre = v.${columnaStatus}
+         SET v.fecha_cotizacion = v.fecha_ingreso
+         WHERE v.fecha_cotizacion IS NULL
+           AND (
+             v.resultado_comercial IN ('ganada', 'cancelada')
+             OR v.${columnaStatus} = 'Cerrado'
+             OR (e.marca_cotizacion = 1 AND v.resultado_comercial = 'pendiente')
+             ${tabla === "ventas" ? "OR v.cotizacion_id IS NOT NULL" : ""}
+           )`,
+        [area],
+      );
+
+      const [pendientes] = await pool.query(`SELECT * FROM ${tabla} WHERE fecha_cotizacion IS NULL`);
+      for (const row of pendientes) {
+        const [cotizaciones] = await pool.query(
+          `SELECT fecha_cotizacion FROM cotizaciones_gestion
+           WHERE registro_tabla = ? AND registro_id = ? ORDER BY fecha_cotizacion ASC`,
+          [tabla, row.id],
+        );
+        await withTransaction((connection) =>
+          separarProspecto(connection, linea, row, cotizaciones),
+        );
+      }
+    }
+    // La etapa de contacto ya no es un status de gestión: deja de ofrecerse.
+    await pool.query(
+      `UPDATE estados_gestion SET activo = 0
+       WHERE area IN ('comercial', 'personas', 'danos')
+         AND etapa = 'ETAPA COMERCIAL' AND marca_cotizacion = 0 AND resultado = 'pendiente'`,
+    );
+  });
 };
 
 const runMigrations = async () => {
@@ -1478,6 +1691,8 @@ const runMigrations = async () => {
       );
     }
   });
+
+  await migrarProspectos();
 
   for (const [tabla, columna, area] of [
     ["ventas", "estado_venta", "comercial"],

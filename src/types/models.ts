@@ -10,6 +10,7 @@ export const PORTAL_LABELS: Record<AppPortal, string> = {
 /** Módulos a los que un rol puede tener acceso (ver utils/permissions.ts). */
 export type ModuleKey =
   | "dashboard"
+  | "prospectos"
   | "ventas"
   | "ventas_vida"
   | "ventas_salud"
@@ -294,6 +295,8 @@ export interface Venta {
   vendedor: string;
   ownerUserId: string;
   observaciones?: string;
+  /** Prospecto del que nació; null si se abrió directo (renovación, cliente). */
+  prospectoId?: string | null;
   source?: RecordSource;
   cotizacionId?: string;
   compensationPlan?: CompensationPlan;
@@ -321,6 +324,101 @@ export interface EntradaBitacora {
   creadoEn: string;
 }
 
+// ── Prospectos (Portal ISSA) ────────────────────────────────────────────────
+
+/** Quién atiende al prospecto; es también el módulo donde se abre su gestión. */
+export type ProspectoLinea = "ventas" | "ventas_vida" | "ventas_salud" | "ventas_generales";
+
+export type ProspectoContacto =
+  | "Nuevo"
+  | "Contactado"
+  | "Cita programada"
+  | "Presentación realizada";
+export type ProspectoEstado = ProspectoContacto | "Convertido" | "Perdido";
+
+export interface GestionDeProspecto {
+  id: string;
+  linea: ProspectoLinea;
+  producto: string;
+  compania: string;
+  status: string;
+  resultadoComercial: ResultadoComercial;
+  fechaCotizacion: string | null;
+  /** null si el usuario no puede abrirla en su módulo. */
+  ruta: string | null;
+}
+
+export interface Prospecto {
+  id: string;
+  nombre: string;
+  /** Vacío solo en los que venían de Gestiones, que no lo tenían. */
+  telefono: string;
+  correo: string | null;
+  canal: string;
+  productoInteres: string | null;
+  companiaInteres: string | null;
+  linea: ProspectoLinea;
+  /** Enviado a otra área que aún no abre la gestión. */
+  envioPendiente: boolean;
+  estado: ProspectoEstado;
+  motivoPerdida: string | null;
+  fechaIngreso: string;
+  fechaConversion: string | null;
+  observaciones: string | null;
+  vendedor: string;
+  ownerUserId: string;
+  /** Actividad abierta del historial que vence primero. */
+  proximaAccion: { contenido: string; fecha: string | null } | null;
+  gestiones: GestionDeProspecto[];
+  puedeAtender: boolean;
+  puedeEliminar: boolean;
+}
+
+export interface ProspectoInput {
+  nombre: string;
+  telefono: string;
+  correo: string;
+  canal: string;
+  productoInteres: string;
+  fechaIngreso: string;
+  observaciones: string;
+  vendedor?: string;
+  /** Solo al registrar: crea la primera actividad del historial. */
+  proximaAccion?: string;
+  proximaAccionFecha?: string;
+  /** Se revisaron los parecidos y es otra persona. */
+  confirmarDuplicado?: boolean;
+}
+
+export interface ProspectoCoincidencia {
+  tipo: "prospecto" | "gestion";
+  /** null si es de otro vendedor o es una gestión. */
+  id: string | null;
+  nombre: string;
+  vendedor: string;
+  linea: ProspectoLinea;
+  estado: string;
+  fecha: string;
+  motivos: string[];
+  /** Es la misma persona: mismo teléfono o correo y nombre parecido. */
+  seguro: boolean;
+}
+
+export interface RevisionDuplicados {
+  coincidencias: ProspectoCoincidencia[];
+  bloqueado: boolean;
+}
+
+export interface ConversionInput {
+  linea: ProspectoLinea;
+  tipo: string;
+  producto: string;
+  companias: string[];
+  moneda: CurrencyCode;
+  sumaAsegurada: number | null;
+  fechaCotizacion: string;
+}
+
 // Bitácora genérica de gestión (Riesgos Generales, Vida, Salud). Análoga a
 // EntradaBitacora pero referenciando el registro por `registroId`.
 export interface EntradaBitacoraGestion {
@@ -328,7 +426,8 @@ export interface EntradaBitacoraGestion {
   registroId: string;
   usuarioId: string | null;
   nombreUsuario: string | null;
-  tipo: "estado" | "actividad" | "cotizacion";
+  /** "movimiento": registro, envío o conversión de un prospecto. */
+  tipo: "estado" | "actividad" | "cotizacion" | "movimiento";
   contenido: string;
   datosExtra?: { de?: string; a?: string } | null;
   fechaInicio: string | null;
@@ -618,6 +717,8 @@ export interface Gestion {
   canal: string;
   ownerUserId: string;
   observaciones?: string;
+  /** Prospecto del que nació (solo ISSA). */
+  prospectoId?: string | null;
   /** FIA Salud. */
   deducible?: number | null;
   /** FIA Salud / Vida. */

@@ -285,7 +285,7 @@ ventasRouter.post(
       {
         type: "venta_nueva",
         title: "Nueva venta registrada",
-        message: `${fields.asegurado} - ${fields.producto || "Prospecto"} (${fields.moneda} ${Number(fields.primaNetaAnual ?? 0)})`,
+        message: `${fields.asegurado} - ${fields.producto || "Sin producto"} (${fields.moneda} ${Number(fields.primaNetaAnual ?? 0)})`,
         linkTo: "/ventas",
       },
     );

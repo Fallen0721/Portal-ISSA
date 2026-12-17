@@ -57,7 +57,9 @@ productosRouter.get(
         `SELECT * FROM catalogo_productos WHERE FIND_IN_SET(?, area) > 0 ${companiaClause} ORDER BY nombre ASC`,
         [area, ...companiaParam],
       );
-      return res.json(rows.map(mapCatalogItem));
+      // Área de ISSA sin productos asignados: se ofrece todo el catálogo, porque
+      // una gestión no puede abrirse sin producto.
+      if (rows.length > 0 || portal !== "issa") return res.json(rows.map(mapCatalogItem));
     }
 
     const whereParts = [];
