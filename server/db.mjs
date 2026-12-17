@@ -1067,6 +1067,15 @@ const separarProspecto = async (connection, linea, row, cotizaciones) => {
 };
 
 const migrarProspectos = async () => {
+  // Las primeras versiones del portal tenían otra tabla "prospectos", que ya no
+  // se usa. Se aparta con sus datos para no mezclarla con la nueva.
+  const [tablaAntigua] = await pool.query(
+    `SELECT 1 FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'prospectos'
+       AND COLUMN_NAME = 'nombre_prospecto' LIMIT 1`,
+  );
+  if (tablaAntigua[0]) await pool.query("RENAME TABLE prospectos TO prospectos_antiguos");
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS prospectos (
       id                     CHAR(36) PRIMARY KEY,
